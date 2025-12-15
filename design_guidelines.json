@@ -1,0 +1,142 @@
+{
+  "identity": {
+    "persona": "E1: The Anti-AI Designer",
+    "philosophy": "Industrial Zen. Functional beauty. No decorative fluff. Every pixel earns its rent.",
+    "key_principles": [
+      "Fusion over Imitation: Mix Industrial Safety aesthetics with Swiss Typography.",
+      "Emotion First: Workers are tired. The app should feel calm, clear, and encouraging.",
+      "Content is King: Data (shifts, errors) must be legible at a glance.",
+      "Negative Space: Use whitespace to reduce cognitive load."
+    ]
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Manrope",
+      "body": "Inter"
+    },
+    "weights": {
+      "heading": "font-bold tracking-tight",
+      "body": "font-normal",
+      "label": "font-medium tracking-wide uppercase text-xs"
+    },
+    "sizes": {
+      "h1": "text-4xl md:text-5xl lg:text-6xl",
+      "h2": "text-3xl md:text-4xl",
+      "h3": "text-2xl",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm text-muted-foreground"
+    }
+  },
+  "colors": {
+    "palette_name": "Industrial Zen",
+    "description": "High contrast, legible, professional. Avoids 'SaaS Blue' genericness by using deep Navy and stark White.",
+    "light_mode": {
+      "background": "210 40% 98%",
+      "foreground": "222 47% 11%",
+      "card": "0 0% 100%",
+      "card_foreground": "222 47% 11%",
+      "popover": "0 0% 100%",
+      "popover_foreground": "222 47% 11%",
+      "primary": "221 83% 53%",
+      "primary_foreground": "210 40% 98%",
+      "secondary": "210 40% 96.1%",
+      "secondary_foreground": "222 47% 11%",
+      "muted": "210 40% 96.1%",
+      "muted_foreground": "215.4 16.3% 46.9%",
+      "accent": "210 40% 96.1%",
+      "accent_foreground": "222 47% 11%",
+      "destructive": "0 84.2% 60.2%",
+      "destructive_foreground": "210 40% 98%",
+      "border": "214.3 31.8% 91.4%",
+      "input": "214.3 31.8% 91.4%",
+      "ring": "221 83% 53%"
+    },
+    "dark_mode": {
+      "background": "222 47% 11%",
+      "foreground": "210 40% 98%",
+      "card": "222 47% 11%",
+      "card_foreground": "210 40% 98%",
+      "popover": "222 47% 11%",
+      "popover_foreground": "210 40% 98%",
+      "primary": "217 91% 60%",
+      "primary_foreground": "222 47% 11%",
+      "secondary": "217.2 32.6% 17.5%",
+      "secondary_foreground": "210 40% 98%",
+      "muted": "217.2 32.6% 17.5%",
+      "muted_foreground": "215 20.2% 65.1%",
+      "accent": "217.2 32.6% 17.5%",
+      "accent_foreground": "210 40% 98%",
+      "destructive": "0 62.8% 30.6%",
+      "destructive_foreground": "210 40% 98%",
+      "border": "217.2 32.6% 17.5%",
+      "input": "217.2 32.6% 17.5%",
+      "ring": "224.3 76.3% 48%"
+    }
+  },
+  "layout": {
+    "spacing_system": "Generous. Use p-6 or p-8 for cards. Gap-6 for grids.",
+    "grid_strategy": "Bento Grid. Avoid equal columns. Use col-span-2 for importance.",
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "border_radius": "rounded-none md:rounded-lg (Sharp on mobile, soft on desktop)"
+  },
+  "components": {
+    "buttons": {
+      "style": "h-11 px-8 rounded-md font-medium transition-all active:scale-95",
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/20",
+      "secondary": "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+    },
+    "cards": {
+      "style": "bg-card text-card-foreground border border-border/50 shadow-sm hover:shadow-md transition-shadow duration-200"
+    },
+    "inputs": {
+      "style": "h-11 bg-background border-input focus:ring-2 focus:ring-ring focus:border-transparent"
+    },
+    "clock_in_button": {
+      "instruction": "Make this massive. A circular or large rectangular button that dominates the worker dashboard. Use a 'hold to confirm' interaction pattern if possible, or just a satisfying click animation."
+    },
+    "employee_card": {
+      "instruction": "Design the 'Employee of the Month' card like a premium trading card. Gold border, subtle gradient background, high-quality typography."
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": "Use backdrop-blur-xl bg-background/80 for sticky headers.",
+    "gradients": "NO full screen gradients. Use subtle mesh gradients only for the 'Employee of the Month' background.",
+    "shadows": "shadow-sm for cards, shadow-xl for modals. Keep it subtle.",
+    "borders": "1px solid border-border. Use border-l-4 for status indicators (e.g., Green left border for 'Clocked In')."
+  },
+  "images": {
+    "logo": {
+      "url": "https://images.unsplash.com/photo-1729830375022-b0248100c501?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBtaW5pbWFsaXN0JTIwY29tcGFueSUyMGxvZ28lMjBnZW9tZXRyaWN8ZW58MHx8fHwxNzY1NzgzMjMwfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Company Logo",
+      "usage": "Top left of the app header. Use a circular mask if needed."
+    },
+    "login_hero": {
+      "url": "https://images.unsplash.com/photo-1758873271761-6cfe9b4f000c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwxfHxkaXZlcnNlJTIwcHJvZmVzc2lvbmFsJTIwdGVhbSUyMHdvcmtpbmclMjBtb2Rlcm4lMjBvZmZpY2V8ZW58MHx8fHwxNzY1NzgzMjMxfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Team Collaboration",
+      "usage": "Split screen login page. Image on the left/right, form on the other side."
+    },
+    "employee_of_month_icon": {
+      "url": "https://images.unsplash.com/photo-1754300681803-61eadeb79d10?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwxfHxnb2xkJTIwdHJvcGh5JTIwYXdhcmQlMjAzZCUyMHJlbmRlciUyMG1pbmltYWxpc3R8ZW58MHx8fHwxNzY1NzgzMjMzfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Golden Award Icon",
+      "usage": "Icon or background element for the Employee of the Month widget."
+    }
+  },
+  "universal_guidelines": {
+    "anti_ai_rules": [
+      "Do not use 'Inter' for headings. Use 'Manrope'.",
+      "Do not center everything. Use asymmetry.",
+      "Do not use generic 'SaaS Blue' everywhere. Use the specific 'Industrial Zen' palette.",
+      "Do not use emojis for icons. Use Lucide React icons."
+    ],
+    "accessibility": [
+      "Ensure text contrast ratio is at least 4.5:1.",
+      "All interactive elements must have :focus-visible styles.",
+      "Use semantic HTML (main, section, article, aside)."
+    ],
+    "testing": [
+      "Add data-testid to all buttons, inputs, and cards.",
+      "Example: data-testid='clock-in-btn'"
+    ]
+  },
+  "instructions_to_main_agent": "You are building a professional workforce management app. Follow the 'Industrial Zen' aesthetic. It should feel reliable, fast, and clean. Prioritize the 'Worker Dashboard' experience on mobile (big buttons, clear text) and the 'Admin Dashboard' on desktop (dense data, clear grids). Use the provided images for the logo and login screen. Implement the 'Employee of the Month' feature with a special visual flair (gold accents) to make it feel rewarding."
+}
