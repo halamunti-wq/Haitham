@@ -638,6 +638,405 @@ async def get_employee_of_month(current_user: User = Depends(get_current_user)):
     
     return Performance(**best)
 
+# Private messaging routes
+@api_router.post("/messages/private", response_model=PrivateMessage)
+async def send_private_message(message: PrivateMessageCreate, current_admin: User = Depends(get_current_admin)):
+    # Get recipient user
+    recipient = await db.users.find_one({"id": message.to_user_id}, {"_id": 0})
+    if not recipient:
+        raise HTTPException(status_code=404, detail="Recipient not found")
+    
+    msg_obj = PrivateMessage(
+        from_admin_id=current_admin.id,
+        from_admin_name=current_admin.name,
+        to_user_id=message.to_user_id,
+        to_user_name=recipient['name'],
+        content=message.content
+    )
+    doc = msg_obj.model_dump()
+    doc['sent_time'] = doc['sent_time'].isoformat()
+    
+    await db.private_messages.insert_one(doc)
+    return msg_obj
+
+@api_router.get("/messages/private/my-messages", response_model=List[PrivateMessage])
+async def get_my_private_messages(current_user: User = Depends(get_current_user)):
+    messages = await db.private_messages.find(
+        {"to_user_id": current_user.id},
+        {"_id": 0}
+    ).sort("sent_time", -1).to_list(1000)
+    
+    for msg in messages:
+        if isinstance(msg.get('sent_time'), str):
+            msg['sent_time'] = datetime.fromisoformat(msg['sent_time'])
+    return messages
+
+@api_router.put("/messages/private/{message_id}/read")
+async def mark_message_read(message_id: str, current_user: User = Depends(get_current_user)):
+    await db.private_messages.update_one(
+        {"id": message_id, "to_user_id": current_user.id},
+        {"$set": {"read": True}}
+    )
+    return {"message": "Message marked as read"}
+
+@api_router.get("/messages/private/sent", response_model=List[PrivateMessage])
+async def get_sent_private_messages(current_admin: User = Depends(get_current_admin)):
+    messages = await db.private_messages.find(
+        {"from_admin_id": current_admin.id},
+        {"_id": 0}
+    ).sort("sent_time", -1).to_list(1000)
+    
+    for msg in messages:
+        if isinstance(msg.get('sent_time'), str):
+            msg['sent_time'] = datetime.fromisoformat(msg['sent_time'])
+    return messages
+
+# Employee broadcast routes
+@api_router.post("/broadcasts/employee", response_model=EmployeeBroadcast)
+async def create_employee_broadcast(broadcast: EmployeeBroadcastCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role == "admin":
+        raise HTTPException(status_code=400, detail="Admins should use regular broadcast")
+    
+    broadcast_obj = EmployeeBroadcast(
+        from_employee_id=current_user.id,
+        from_employee_name=current_user.name,
+        content=broadcast.content
+    )
+    doc = broadcast_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.employee_broadcasts.insert_one(doc)
+    return broadcast_obj
+
+@api_router.get("/broadcasts/employee", response_model=List[EmployeeBroadcast])
+async def get_employee_broadcasts(current_user: User = Depends(get_current_user)):
+    if current_user.role == "admin":
+        broadcasts = await db.employee_broadcasts.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    else:
+        broadcasts = await db.employee_broadcasts.find(
+            {"from_employee_id": current_user.id},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(1000)
+    
+    for broadcast in broadcasts:
+        if isinstance(broadcast.get('created_at'), str):
+            broadcast['created_at'] = datetime.fromisoformat(broadcast['created_at'])
+        if broadcast.get('approved_at') and isinstance(broadcast['approved_at'], str):
+            broadcast['approved_at'] = datetime.fromisoformat(broadcast['approved_at'])
+    return broadcasts
+
+@api_router.put("/broadcasts/employee/{broadcast_id}/approve")
+async def approve_employee_broadcast(
+    broadcast_id: str,
+    approval: EmployeeBroadcastApproval,
+    current_admin: User = Depends(get_current_admin)
+):
+    update_data = {
+        "status": approval.status,
+        "admin_notes": approval.admin_notes
+    }
+    if approval.status == "approved":
+        update_data["approved_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.employee_broadcasts.update_one(
+        {"id": broadcast_id},
+        {"$set": update_data}
+    )
+    
+    # If approved, create a regular broadcast message
+    if approval.status == "approved":
+        broadcast = await db.employee_broadcasts.find_one({"id": broadcast_id}, {"_id": 0})
+        if broadcast:
+            msg_doc = {
+                "id": str(uuid.uuid4()),
+                "from_admin_id": current_admin.id,
+                "from_admin_name": f"{broadcast['from_employee_name']} (via admin approval)",
+                "content": broadcast['content'],
+                "broadcast_time": datetime.now(timezone.utc).isoformat()
+            }
+            await db.messages.insert_one(msg_doc)
+    
+    return {"message": "Broadcast request updated"}
+
+# Achievement routes
+@api_router.post("/achievements", response_model=Achievement)
+async def create_achievement(achievement: AchievementCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role == "admin":
+        # Admin can create pre-approved achievements
+        status = "approved"
+        approved_at = datetime.now(timezone.utc)
+    else:
+        # Workers need approval
+        status = "pending"
+        approved_at = None
+    
+    achievement_obj = Achievement(
+        user_id=current_user.id,
+        user_name=current_user.name,
+        title=achievement.title,
+        description=achievement.description,
+        category=achievement.category,
+        importance=achievement.importance,
+        status=status,
+        approved_at=approved_at
+    )
+    doc = achievement_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    if doc.get('approved_at'):
+        doc['approved_at'] = doc['approved_at'].isoformat()
+    
+    await db.achievements.insert_one(doc)
+    return achievement_obj
+
+@api_router.get("/achievements", response_model=List[Achievement])
+async def get_achievements(current_user: User = Depends(get_current_user)):
+    if current_user.role == "admin":
+        achievements = await db.achievements.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    else:
+        achievements = await db.achievements.find(
+            {"user_id": current_user.id},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(1000)
+    
+    for achievement in achievements:
+        if isinstance(achievement.get('created_at'), str):
+            achievement['created_at'] = datetime.fromisoformat(achievement['created_at'])
+        if achievement.get('approved_at') and isinstance(achievement['approved_at'], str):
+            achievement['approved_at'] = datetime.fromisoformat(achievement['approved_at'])
+    return achievements
+
+@api_router.put("/achievements/{achievement_id}/approve")
+async def approve_achievement(
+    achievement_id: str,
+    approval: AchievementApproval,
+    current_admin: User = Depends(get_current_admin)
+):
+    update_data = {
+        "status": approval.status,
+        "admin_notes": approval.admin_notes
+    }
+    if approval.status == "approved":
+        update_data["approved_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.achievements.update_one(
+        {"id": achievement_id},
+        {"$set": update_data}
+    )
+    return {"message": "Achievement updated"}
+
+# Roaster routes
+@api_router.post("/roaster", response_model=RoasterShift)
+async def create_roaster_shift(shift: RoasterShiftCreate, current_admin: User = Depends(get_current_admin)):
+    # Get user name
+    user = await db.users.find_one({"id": shift.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    shift_obj = RoasterShift(
+        user_id=shift.user_id,
+        user_name=user['name'],
+        shift_date=shift.shift_date,
+        start_time=shift.start_time,
+        end_time=shift.end_time,
+        shift_type=shift.shift_type,
+        notes=shift.notes
+    )
+    doc = shift_obj.model_dump()
+    doc['shift_date'] = doc['shift_date'].isoformat()
+    
+    await db.roaster.insert_one(doc)
+    return shift_obj
+
+@api_router.get("/roaster", response_model=List[RoasterShift])
+async def get_roaster(current_user: User = Depends(get_current_user)):
+    if current_user.role == "admin":
+        shifts = await db.roaster.find({}, {"_id": 0}).sort("shift_date", 1).to_list(1000)
+    else:
+        shifts = await db.roaster.find(
+            {"user_id": current_user.id},
+            {"_id": 0}
+        ).sort("shift_date", 1).to_list(1000)
+    
+    for shift in shifts:
+        if isinstance(shift.get('shift_date'), str):
+            shift['shift_date'] = datetime.fromisoformat(shift['shift_date'])
+    return shifts
+
+@api_router.put("/roaster/{shift_id}")
+async def update_roaster_shift(
+    shift_id: str,
+    shift: RoasterShiftCreate,
+    current_admin: User = Depends(get_current_admin)
+):
+    user = await db.users.find_one({"id": shift.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    update_data = {
+        "user_id": shift.user_id,
+        "user_name": user['name'],
+        "shift_date": shift.shift_date.isoformat(),
+        "start_time": shift.start_time,
+        "end_time": shift.end_time,
+        "shift_type": shift.shift_type,
+        "notes": shift.notes
+    }
+    
+    await db.roaster.update_one({"id": shift_id}, {"$set": update_data})
+    return {"message": "Roaster shift updated"}
+
+@api_router.delete("/roaster/{shift_id}")
+async def delete_roaster_shift(shift_id: str, current_admin: User = Depends(get_current_admin)):
+    await db.roaster.delete_one({"id": shift_id})
+    return {"message": "Roaster shift deleted"}
+
+@api_router.get("/roaster/pdf")
+async def generate_roaster_pdf(current_admin: User = Depends(get_current_admin)):
+    # Get all roaster shifts
+    shifts = await db.roaster.find({}, {"_id": 0}).sort("shift_date", 1).to_list(1000)
+    
+    # Create PDF in memory
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4)
+    elements = []
+    
+    # Add title
+    styles = getSampleStyleSheet()
+    title = Paragraph("Work Roaster Schedule", styles['Title'])
+    elements.append(title)
+    elements.append(Spacer(1, 0.3 * inch))
+    
+    # Prepare table data
+    data = [['Date', 'Employee', 'Start Time', 'End Time', 'Shift Type', 'Notes']]
+    
+    for shift in shifts:
+        shift_date = shift['shift_date']
+        if isinstance(shift_date, str):
+            shift_date = datetime.fromisoformat(shift_date)
+        
+        data.append([
+            shift_date.strftime('%Y-%m-%d'),
+            shift['user_name'],
+            shift['start_time'],
+            shift['end_time'],
+            shift['shift_type'],
+            shift.get('notes', '') or ''
+        ])
+    
+    # Create table
+    table = Table(data)
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 12),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black)
+    ]))
+    
+    elements.append(table)
+    doc.build(elements)
+    
+    buffer.seek(0)
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=roaster.pdf"}
+    )
+
+# Admin user creation route
+@api_router.post("/admin/users", response_model=User)
+async def admin_create_user(user_data: AdminUserCreate, current_admin: User = Depends(get_current_admin)):
+    # Check if user already exists
+    existing = await db.users.find_one({"email": user_data.email}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    user_obj = User(
+        email=user_data.email,
+        name=user_data.name,
+        role=user_data.role
+    )
+    doc = user_obj.model_dump()
+    doc['password_hash'] = get_password_hash(user_data.password)
+    doc['created_at'] = doc['created_at'].isoformat()
+    if user_data.phone:
+        doc['phone'] = user_data.phone
+    
+    await db.users.insert_one(doc)
+    return user_obj
+
+# Error update and delete routes
+@api_router.put("/errors/{error_id}")
+async def update_error(error_id: str, error_update: ErrorUpdate, current_admin: User = Depends(get_current_admin)):
+    update_data = {}
+    if error_update.description:
+        update_data["description"] = error_update.description
+    if error_update.severity:
+        update_data["severity"] = error_update.severity
+    
+    if update_data:
+        await db.errors.update_one({"id": error_id}, {"$set": update_data})
+    return {"message": "Error updated"}
+
+@api_router.delete("/errors/{error_id}")
+async def delete_error(error_id: str, current_admin: User = Depends(get_current_admin)):
+    await db.errors.delete_one({"id": error_id})
+    return {"message": "Error deleted"}
+
+# Performance stats with graphs data
+@api_router.get("/performance/stats/{user_id}")
+async def get_performance_stats(user_id: str, current_admin: User = Depends(get_current_admin)):
+    # Get errors by month for the past year
+    one_year_ago = datetime.now(timezone.utc) - timedelta(days=365)
+    
+    errors = await db.errors.find({
+        "user_id": user_id
+    }, {"_id": 0}).to_list(1000)
+    
+    shifts = await db.shifts.find({
+        "user_id": user_id
+    }, {"_id": 0}).to_list(1000)
+    
+    # Group by month
+    monthly_errors = {}
+    monthly_shifts = {}
+    
+    for error in errors:
+        error_date = error['created_at']
+        if isinstance(error_date, str):
+            error_date = datetime.fromisoformat(error_date)
+        month_key = error_date.strftime('%Y-%m')
+        monthly_errors[month_key] = monthly_errors.get(month_key, 0) + 1
+    
+    for shift in shifts:
+        shift_date = shift['clock_in']
+        if isinstance(shift_date, str):
+            shift_date = datetime.fromisoformat(shift_date)
+        month_key = shift_date.strftime('%Y-%m')
+        monthly_shifts[month_key] = monthly_shifts.get(month_key, 0) + 1
+    
+    # Get all months in the past year
+    months = []
+    current_date = datetime.now(timezone.utc)
+    for i in range(12):
+        month_date = current_date - timedelta(days=30 * i)
+        month_key = month_date.strftime('%Y-%m')
+        months.insert(0, {
+            "month": month_key,
+            "errors": monthly_errors.get(month_key, 0),
+            "shifts": monthly_shifts.get(month_key, 0)
+        })
+    
+    return {
+        "user_id": user_id,
+        "monthly_data": months,
+        "total_errors": len(errors),
+        "total_shifts": len(shifts)
+    }
+
 # Include the router
 app.include_router(api_router)
 
