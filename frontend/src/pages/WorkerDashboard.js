@@ -450,6 +450,22 @@ export default function WorkerDashboard({ user, token, onLogout }) {
               )}
             </div>
           </TabsContent>
+
+          <TabsContent value="private" className="space-y-4">
+            <PrivateMessaging user={user} token={token} workers={[]} />
+          </TabsContent>
+
+          <TabsContent value="roaster" className="space-y-4">
+            <RoasterManagement user={user} token={token} workers={[]} />
+          </TabsContent>
+
+          <TabsContent value="broadcasts" className="space-y-4">
+            <EmployeeBroadcasts user={user} token={token} />
+          </TabsContent>
+
+          <TabsContent value="achievements" className="space-y-4">
+            <AchievementManagement user={user} token={token} />
+          </TabsContent>
         </Tabs>
       </main>
     </div>
