@@ -140,6 +140,17 @@ export default function AdminDashboard({ user, token, onLogout }) {
     }
   };
 
+  const handleDeleteError = async (errorId) => {
+    if (!window.confirm("Are you sure you want to delete this error record?")) return;
+    try {
+      await axios.delete(`${API}/errors/${errorId}`, config);
+      toast.success("Error deleted!");
+      fetchData();
+    } catch (error) {
+      toast.error("Failed to delete error");
+    }
+  };
+
   const handleApproveSwap = async (swapId, status, notes) => {
     setLoading(true);
     try {
