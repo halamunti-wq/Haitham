@@ -151,6 +151,94 @@ class Performance(BaseModel):
     attendance_rate: float
     calculated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+# New models for additional features
+class PrivateMessage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    from_admin_id: str
+    from_admin_name: str
+    to_user_id: str
+    to_user_name: str
+    content: str
+    read: bool = False
+    sent_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class PrivateMessageCreate(BaseModel):
+    to_user_id: str
+    content: str
+
+class EmployeeBroadcast(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    from_employee_id: str
+    from_employee_name: str
+    content: str
+    status: str = "pending"  # pending, approved, rejected
+    admin_notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    approved_at: Optional[datetime] = None
+
+class EmployeeBroadcastCreate(BaseModel):
+    content: str
+
+class EmployeeBroadcastApproval(BaseModel):
+    status: str  # approved or rejected
+    admin_notes: Optional[str] = None
+
+class Achievement(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    user_name: str
+    title: str
+    description: str
+    category: str  # excellence, safety, teamwork, innovation, etc.
+    importance: str  # low, medium, high
+    status: str = "pending"  # pending, approved, rejected
+    admin_notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    approved_at: Optional[datetime] = None
+
+class AchievementCreate(BaseModel):
+    title: str
+    description: str
+    category: str
+    importance: str = "medium"
+
+class AchievementApproval(BaseModel):
+    status: str  # approved or rejected
+    admin_notes: Optional[str] = None
+
+class RoasterShift(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    user_name: str
+    shift_date: datetime
+    start_time: str  # e.g., "09:00"
+    end_time: str    # e.g., "17:00"
+    shift_type: str  # morning, afternoon, night
+    notes: Optional[str] = None
+
+class RoasterShiftCreate(BaseModel):
+    user_id: str
+    shift_date: datetime
+    start_time: str
+    end_time: str
+    shift_type: str
+    notes: Optional[str] = None
+
+class AdminUserCreate(BaseModel):
+    email: EmailStr
+    password: str
+    name: str
+    phone: Optional[str] = None
+    role: str = "worker"
+
+class ErrorUpdate(BaseModel):
+    description: Optional[str] = None
+    severity: Optional[str] = None
+
 # Auth helpers
 def verify_password(plain_password, hashed_password):
     return pwd_context.verify(plain_password, hashed_password)
