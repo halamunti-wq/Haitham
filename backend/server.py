@@ -1,15 +1,17 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+from passlib.context import CryptContext
+from jose import JWTError, jwt
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +21,529 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# Security
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'your-secret-key-change-in-production')
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 
-# Create a router with the /api prefix
+security = HTTPBearer()
+
+# Create the main app
+app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+# Models
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: str
+    name: str
+    role: str = "worker"  # worker or admin
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+class User(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    email: EmailStr
+    name: str
+    role: str
+    preferences: dict = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class UserPreferences(BaseModel):
+    notifications: bool = True
+    theme: str = "light"
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class ShiftRecord(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    user_name: str
+    clock_in: datetime
+    clock_out: Optional[datetime] = None
+    status: str = "active"  # active, completed
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+class ErrorRecord(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    user_name: str
+    description: str
+    severity: str  # low, medium, high
+    created_by_admin: str
+    admin_name: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ErrorCreate(BaseModel):
+    user_id: str
+    description: str
+    severity: str
+
+class Task(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    assigned_to: str
+    assigned_to_name: str
+    title: str
+    description: str
+    status: str = "pending"  # pending, in_progress, completed
+    due_date: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class TaskCreate(BaseModel):
+    assigned_to: str
+    title: str
+    description: str
+    due_date: Optional[datetime] = None
+
+class TaskUpdate(BaseModel):
+    status: str
+
+class Message(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    from_admin_id: str
+    from_admin_name: str
+    content: str
+    broadcast_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class MessageCreate(BaseModel):
+    content: str
+
+class ShiftSwap(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    requester_id: str
+    requester_name: str
+    target_id: str
+    target_name: str
+    shift_date: datetime
+    reason: str
+    status: str = "pending"  # pending, approved, rejected
+    admin_notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ShiftSwapRequest(BaseModel):
+    target_id: str
+    shift_date: datetime
+    reason: str
+
+class ShiftSwapApproval(BaseModel):
+    status: str  # approved or rejected
+    admin_notes: Optional[str] = None
+
+class Performance(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    user_id: str
+    user_name: str
+    error_count: int
+    grade: str  # A, B, C, D, F
+    attendance_rate: float
+    calculated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Auth helpers
+def verify_password(plain_password, hashed_password):
+    return pwd_context.verify(plain_password, hashed_password)
+
+def get_password_hash(password):
+    return pwd_context.hash(password)
+
+def create_access_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        
+        user = await db.users.find_one({"id": user_id}, {"_id": 0})
+        if user is None:
+            raise HTTPException(status_code=401, detail="User not found")
+        return User(**user)
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+async def get_current_admin(current_user: User = Depends(get_current_user)):
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user
+
+# Auth routes
+@api_router.post("/auth/register")
+async def register(user: UserCreate):
+    existing = await db.users.find_one({"email": user.email}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
+    user_obj = User(
+        email=user.email,
+        name=user.name,
+        role=user.role
+    )
+    doc = user_obj.model_dump()
+    doc['password_hash'] = get_password_hash(user.password)
+    doc['created_at'] = doc['created_at'].isoformat()
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    await db.users.insert_one(doc)
+    
+    token = create_access_token({"sub": user_obj.id, "role": user_obj.role})
+    return {"token": token, "user": user_obj}
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.post("/auth/login")
+async def login(credentials: UserLogin):
+    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    if not user or not verify_password(credentials.password, user['password_hash']):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+    user_obj = User(**user)
+    token = create_access_token({"sub": user_obj.id, "role": user_obj.role})
+    return {"token": token, "user": user_obj}
 
-# Include the router in the main app
+# User routes
+@api_router.get("/users/me", response_model=User)
+async def get_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+@api_router.put("/users/preferences")
+async def update_preferences(prefs: UserPreferences, current_user: User = Depends(get_current_user)):
+    await db.users.update_one(
+        {"id": current_user.id},
+        {"$set": {"preferences": prefs.model_dump()}}
+    )
+    return {"message": "Preferences updated"}
+
+@api_router.get("/users", response_model=List[User])
+async def get_all_users(current_admin: User = Depends(get_current_admin)):
+    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    for user in users:
+        if isinstance(user.get('created_at'), str):
+            user['created_at'] = datetime.fromisoformat(user['created_at'])
+    return users
+
+# Shift routes
+@api_router.post("/shifts/clock-in", response_model=ShiftRecord)
+async def clock_in(current_user: User = Depends(get_current_user)):
+    # Check if already clocked in
+    active_shift = await db.shifts.find_one({"user_id": current_user.id, "status": "active"}, {"_id": 0})
+    if active_shift:
+        raise HTTPException(status_code=400, detail="Already clocked in")
+    
+    shift = ShiftRecord(
+        user_id=current_user.id,
+        user_name=current_user.name,
+        clock_in=datetime.now(timezone.utc)
+    )
+    doc = shift.model_dump()
+    doc['clock_in'] = doc['clock_in'].isoformat()
+    
+    await db.shifts.insert_one(doc)
+    return shift
+
+@api_router.post("/shifts/clock-out", response_model=ShiftRecord)
+async def clock_out(current_user: User = Depends(get_current_user)):
+    active_shift = await db.shifts.find_one({"user_id": current_user.id, "status": "active"}, {"_id": 0})
+    if not active_shift:
+        raise HTTPException(status_code=400, detail="No active shift found")
+    
+    now = datetime.now(timezone.utc)
+    await db.shifts.update_one(
+        {"id": active_shift['id']},
+        {"$set": {"clock_out": now.isoformat(), "status": "completed"}}
+    )
+    
+    active_shift['clock_out'] = now
+    active_shift['status'] = "completed"
+    if isinstance(active_shift.get('clock_in'), str):
+        active_shift['clock_in'] = datetime.fromisoformat(active_shift['clock_in'])
+    
+    return ShiftRecord(**active_shift)
+
+@api_router.get("/shifts/my-shifts", response_model=List[ShiftRecord])
+async def get_my_shifts(current_user: User = Depends(get_current_user)):
+    shifts = await db.shifts.find({"user_id": current_user.id}, {"_id": 0}).sort("clock_in", -1).to_list(100)
+    for shift in shifts:
+        if isinstance(shift.get('clock_in'), str):
+            shift['clock_in'] = datetime.fromisoformat(shift['clock_in'])
+        if shift.get('clock_out') and isinstance(shift['clock_out'], str):
+            shift['clock_out'] = datetime.fromisoformat(shift['clock_out'])
+    return shifts
+
+@api_router.get("/shifts/active")
+async def get_active_shift(current_user: User = Depends(get_current_user)):
+    shift = await db.shifts.find_one({"user_id": current_user.id, "status": "active"}, {"_id": 0})
+    if not shift:
+        return None
+    if isinstance(shift.get('clock_in'), str):
+        shift['clock_in'] = datetime.fromisoformat(shift['clock_in'])
+    return ShiftRecord(**shift)
+
+@api_router.get("/shifts/all", response_model=List[ShiftRecord])
+async def get_all_shifts(current_admin: User = Depends(get_current_admin)):
+    shifts = await db.shifts.find({}, {"_id": 0}).sort("clock_in", -1).to_list(1000)
+    for shift in shifts:
+        if isinstance(shift.get('clock_in'), str):
+            shift['clock_in'] = datetime.fromisoformat(shift['clock_in'])
+        if shift.get('clock_out') and isinstance(shift['clock_out'], str):
+            shift['clock_out'] = datetime.fromisoformat(shift['clock_out'])
+    return shifts
+
+# Error routes
+@api_router.post("/errors", response_model=ErrorRecord)
+async def create_error(error: ErrorCreate, current_admin: User = Depends(get_current_admin)):
+    # Get user name
+    user = await db.users.find_one({"id": error.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    error_obj = ErrorRecord(
+        user_id=error.user_id,
+        user_name=user['name'],
+        description=error.description,
+        severity=error.severity,
+        created_by_admin=current_admin.id,
+        admin_name=current_admin.name
+    )
+    doc = error_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.errors.insert_one(doc)
+    return error_obj
+
+@api_router.get("/errors", response_model=List[ErrorRecord])
+async def get_all_errors(current_admin: User = Depends(get_current_admin)):
+    errors = await db.errors.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    for error in errors:
+        if isinstance(error.get('created_at'), str):
+            error['created_at'] = datetime.fromisoformat(error['created_at'])
+    return errors
+
+@api_router.get("/errors/user/{user_id}", response_model=List[ErrorRecord])
+async def get_user_errors(user_id: str, current_user: User = Depends(get_current_user)):
+    # Workers can only see their own errors
+    if current_user.role != "admin" and current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    errors = await db.errors.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    for error in errors:
+        if isinstance(error.get('created_at'), str):
+            error['created_at'] = datetime.fromisoformat(error['created_at'])
+    return errors
+
+# Task routes
+@api_router.post("/tasks", response_model=Task)
+async def create_task(task: TaskCreate, current_admin: User = Depends(get_current_admin)):
+    # Get user name
+    user = await db.users.find_one({"id": task.assigned_to}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    task_obj = Task(
+        assigned_to=task.assigned_to,
+        assigned_to_name=user['name'],
+        title=task.title,
+        description=task.description,
+        due_date=task.due_date
+    )
+    doc = task_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    if doc.get('due_date'):
+        doc['due_date'] = doc['due_date'].isoformat()
+    
+    await db.tasks.insert_one(doc)
+    return task_obj
+
+@api_router.get("/tasks/my-tasks", response_model=List[Task])
+async def get_my_tasks(current_user: User = Depends(get_current_user)):
+    tasks = await db.tasks.find({"assigned_to": current_user.id}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    for task in tasks:
+        if isinstance(task.get('created_at'), str):
+            task['created_at'] = datetime.fromisoformat(task['created_at'])
+        if task.get('due_date') and isinstance(task['due_date'], str):
+            task['due_date'] = datetime.fromisoformat(task['due_date'])
+    return tasks
+
+@api_router.get("/tasks", response_model=List[Task])
+async def get_all_tasks(current_admin: User = Depends(get_current_admin)):
+    tasks = await db.tasks.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    for task in tasks:
+        if isinstance(task.get('created_at'), str):
+            task['created_at'] = datetime.fromisoformat(task['created_at'])
+        if task.get('due_date') and isinstance(task['due_date'], str):
+            task['due_date'] = datetime.fromisoformat(task['due_date'])
+    return tasks
+
+@api_router.put("/tasks/{task_id}")
+async def update_task_status(task_id: str, update: TaskUpdate, current_user: User = Depends(get_current_user)):
+    task = await db.tasks.find_one({"id": task_id}, {"_id": 0})
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Only assigned user or admin can update
+    if current_user.role != "admin" and task['assigned_to'] != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    await db.tasks.update_one({"id": task_id}, {"$set": {"status": update.status}})
+    return {"message": "Task updated"}
+
+# Message routes
+@api_router.post("/messages", response_model=Message)
+async def broadcast_message(message: MessageCreate, current_admin: User = Depends(get_current_admin)):
+    msg_obj = Message(
+        from_admin_id=current_admin.id,
+        from_admin_name=current_admin.name,
+        content=message.content
+    )
+    doc = msg_obj.model_dump()
+    doc['broadcast_time'] = doc['broadcast_time'].isoformat()
+    
+    await db.messages.insert_one(doc)
+    return msg_obj
+
+@api_router.get("/messages", response_model=List[Message])
+async def get_messages(current_user: User = Depends(get_current_user)):
+    messages = await db.messages.find({}, {"_id": 0}).sort("broadcast_time", -1).to_list(100)
+    for msg in messages:
+        if isinstance(msg.get('broadcast_time'), str):
+            msg['broadcast_time'] = datetime.fromisoformat(msg['broadcast_time'])
+    return messages
+
+# Shift swap routes
+@api_router.post("/shift-swaps", response_model=ShiftSwap)
+async def request_shift_swap(swap: ShiftSwapRequest, current_user: User = Depends(get_current_user)):
+    # Get target user name
+    target_user = await db.users.find_one({"id": swap.target_id}, {"_id": 0})
+    if not target_user:
+        raise HTTPException(status_code=404, detail="Target user not found")
+    
+    swap_obj = ShiftSwap(
+        requester_id=current_user.id,
+        requester_name=current_user.name,
+        target_id=swap.target_id,
+        target_name=target_user['name'],
+        shift_date=swap.shift_date,
+        reason=swap.reason
+    )
+    doc = swap_obj.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['shift_date'] = doc['shift_date'].isoformat()
+    
+    await db.shift_swaps.insert_one(doc)
+    return swap_obj
+
+@api_router.get("/shift-swaps", response_model=List[ShiftSwap])
+async def get_shift_swaps(current_user: User = Depends(get_current_user)):
+    if current_user.role == "admin":
+        swaps = await db.shift_swaps.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    else:
+        swaps = await db.shift_swaps.find(
+            {"$or": [{"requester_id": current_user.id}, {"target_id": current_user.id}]},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(1000)
+    
+    for swap in swaps:
+        if isinstance(swap.get('created_at'), str):
+            swap['created_at'] = datetime.fromisoformat(swap['created_at'])
+        if isinstance(swap.get('shift_date'), str):
+            swap['shift_date'] = datetime.fromisoformat(swap['shift_date'])
+    return swaps
+
+@api_router.put("/shift-swaps/{swap_id}/approve")
+async def approve_shift_swap(swap_id: str, approval: ShiftSwapApproval, current_admin: User = Depends(get_current_admin)):
+    await db.shift_swaps.update_one(
+        {"id": swap_id},
+        {"$set": {"status": approval.status, "admin_notes": approval.admin_notes}}
+    )
+    return {"message": "Shift swap updated"}
+
+# Performance routes
+@api_router.get("/performance/calculate")
+async def calculate_performance(current_admin: User = Depends(get_current_admin)):
+    users = await db.users.find({"role": "worker"}, {"_id": 0}).to_list(1000)
+    
+    performances = []
+    for user in users:
+        # Count errors
+        error_count = await db.errors.count_documents({"user_id": user['id']})
+        
+        # Calculate attendance rate
+        total_shifts = await db.shifts.count_documents({"user_id": user['id']})
+        completed_shifts = await db.shifts.count_documents({"user_id": user['id'], "status": "completed"})
+        attendance_rate = (completed_shifts / total_shifts * 100) if total_shifts > 0 else 100
+        
+        # Calculate grade based on errors
+        if error_count == 0:
+            grade = "A"
+        elif error_count <= 2:
+            grade = "B"
+        elif error_count <= 5:
+            grade = "C"
+        elif error_count <= 8:
+            grade = "D"
+        else:
+            grade = "F"
+        
+        perf = Performance(
+            user_id=user['id'],
+            user_name=user['name'],
+            error_count=error_count,
+            grade=grade,
+            attendance_rate=attendance_rate
+        )
+        
+        doc = perf.model_dump()
+        doc['calculated_at'] = doc['calculated_at'].isoformat()
+        
+        # Upsert performance
+        await db.performance.update_one(
+            {"user_id": user['id']},
+            {"$set": doc},
+            upsert=True
+        )
+        performances.append(perf)
+    
+    return performances
+
+@api_router.get("/performance", response_model=List[Performance])
+async def get_all_performance(current_user: User = Depends(get_current_user)):
+    if current_user.role == "admin":
+        perfs = await db.performance.find({}, {"_id": 0}).to_list(1000)
+    else:
+        perfs = await db.performance.find({"user_id": current_user.id}, {"_id": 0}).to_list(1000)
+    
+    for perf in perfs:
+        if isinstance(perf.get('calculated_at'), str):
+            perf['calculated_at'] = datetime.fromisoformat(perf['calculated_at'])
+    return perfs
+
+@api_router.get("/performance/employee-of-month")
+async def get_employee_of_month(current_user: User = Depends(get_current_user)):
+    # Get all performances and find the best one
+    perfs = await db.performance.find({}, {"_id": 0}).to_list(1000)
+    
+    if not perfs:
+        return None
+    
+    # Sort by grade (A best) and then by error count (lower better)
+    grade_order = {"A": 0, "B": 1, "C": 2, "D": 3, "F": 4}
+    sorted_perfs = sorted(perfs, key=lambda x: (grade_order.get(x['grade'], 5), x['error_count']))
+    
+    best = sorted_perfs[0]
+    if isinstance(best.get('calculated_at'), str):
+        best['calculated_at'] = datetime.fromisoformat(best['calculated_at'])
+    
+    return Performance(**best)
+
+# Include the router
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +554,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
