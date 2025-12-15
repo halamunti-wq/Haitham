@@ -11,7 +11,12 @@ import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { toast } from "sonner";
-import { Trophy, MessageSquare, AlertTriangle, Users, ClipboardList, LogOut, UserCircle, RefreshCw, Send, CheckCircle, XCircle } from "lucide-react";
+import { Trophy, MessageSquare, AlertTriangle, Users, ClipboardList, LogOut, UserCircle, RefreshCw, Send, CheckCircle, XCircle, Edit, Trash2 } from "lucide-react";
+import PrivateMessaging from "../components/PrivateMessaging";
+import RoasterManagement from "../components/RoasterManagement";
+import AchievementManagement from "../components/AchievementManagement";
+import EmployeeBroadcasts from "../components/EmployeeBroadcasts";
+import UserCreation from "../components/UserCreation";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
