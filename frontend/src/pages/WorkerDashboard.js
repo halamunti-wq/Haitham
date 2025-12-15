@@ -244,11 +244,15 @@ export default function WorkerDashboard({ user, token, onLogout }) {
         </div>
 
         <Tabs defaultValue="tasks" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-4 lg:grid-cols-8">
             <TabsTrigger value="tasks" data-testid="tasks-tab">Tasks</TabsTrigger>
             <TabsTrigger value="messages" data-testid="messages-tab">Messages</TabsTrigger>
+            <TabsTrigger value="private" data-testid="private-tab">Private</TabsTrigger>
+            <TabsTrigger value="roaster" data-testid="roaster-tab">Roaster</TabsTrigger>
             <TabsTrigger value="shifts" data-testid="shifts-tab">My Shifts</TabsTrigger>
-            <TabsTrigger value="swaps" data-testid="swaps-tab">Shift Swaps</TabsTrigger>
+            <TabsTrigger value="swaps" data-testid="swaps-tab">Swaps</TabsTrigger>
+            <TabsTrigger value="broadcasts" data-testid="broadcasts-tab">Requests</TabsTrigger>
+            <TabsTrigger value="achievements" data-testid="achievements-tab">Awards</TabsTrigger>
           </TabsList>
 
           <TabsContent value="tasks" className="space-y-4">
