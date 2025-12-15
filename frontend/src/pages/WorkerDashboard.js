@@ -12,6 +12,10 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import PrivateMessaging from "../components/PrivateMessaging";
+import RoasterManagement from "../components/RoasterManagement";
+import AchievementManagement from "../components/AchievementManagement";
+import EmployeeBroadcasts from "../components/EmployeeBroadcasts";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
