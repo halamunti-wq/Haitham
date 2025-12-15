@@ -263,17 +263,24 @@ export default function AdminDashboard({ user, token, onLogout }) {
         )}
 
         <Tabs defaultValue="users" className="w-full">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-5 lg:grid-cols-10">
             <TabsTrigger value="users" data-testid="admin-users-tab">Users</TabsTrigger>
             <TabsTrigger value="tasks" data-testid="admin-tasks-tab">Tasks</TabsTrigger>
             <TabsTrigger value="errors" data-testid="admin-errors-tab">Errors</TabsTrigger>
-            <TabsTrigger value="messages" data-testid="admin-messages-tab">Messages</TabsTrigger>
+            <TabsTrigger value="messages" data-testid="admin-messages-tab">Broadcast</TabsTrigger>
+            <TabsTrigger value="private" data-testid="admin-private-tab">Private</TabsTrigger>
+            <TabsTrigger value="roaster" data-testid="admin-roaster-tab">Roaster</TabsTrigger>
             <TabsTrigger value="swaps" data-testid="admin-swaps-tab">Swaps</TabsTrigger>
+            <TabsTrigger value="broadcasts" data-testid="admin-broadcasts-tab">Requests</TabsTrigger>
+            <TabsTrigger value="achievements" data-testid="admin-achievements-tab">Awards</TabsTrigger>
             <TabsTrigger value="performance" data-testid="admin-performance-tab">Performance</TabsTrigger>
           </TabsList>
 
           <TabsContent value="users" className="space-y-4">
-            <h2 className="text-2xl font-bold tracking-tight">Workers</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-bold tracking-tight">Workers</h2>
+              <UserCreation token={token} onUserCreated={fetchData} />
+            </div>
             <div className="grid gap-4">
               {users.map((worker) => (
                 <Card key={worker.id} data-testid={`worker-${worker.id}`}>
