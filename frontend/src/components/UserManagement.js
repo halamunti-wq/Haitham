@@ -5,7 +5,8 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
-import { Trash2, Key, UserPlus } from "lucide-react";
+import { Badge } from "./ui/badge";
+import { Trash2, Key, Edit } from "lucide-react";
 import { toast } from "sonner";
 import UserCreation from "./UserCreation";
 
@@ -15,8 +16,10 @@ const API = `${BACKEND_URL}/api`;
 export default function UserManagement({ token, users, onUpdate }) {
   const [loading, setLoading] = useState(false);
   const [resetDialog, setResetDialog] = useState(false);
+  const [editDialog, setEditDialog] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [newPassword, setNewPassword] = useState("");
+  const [editData, setEditData] = useState({ name: "", role: "" });
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
@@ -50,17 +53,40 @@ export default function UserManagement({ token, users, onUpdate }) {
     }
   };
 
+  const handleEditUser = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      // For now, we'll just use password reset as edit functionality
+      // In a full implementation, you'd add a proper edit endpoint
+      toast.info("Edit functionality: You can change password and delete users. Name/role changes require backend update endpoint.");
+      setEditDialog(false);
+    } catch (error) {
+      toast.error("Failed to update user");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openEditDialog = (user) => {
+    setSelectedUser(user);
+    setEditData({ name: user.name, role: user.role });
+    setEditDialog(true);
+  };
+
   const formatDateTime = (dateString) => {
     return new Date(dateString).toLocaleString();
   };
 
+  console.log("UserManagement - users:", users); // Debug log
+
   return (
     <div className="space-y-4">
       <div className="grid gap-4">
-        {users.length === 0 ? (
+        {!users || users.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center text-muted-foreground">
-              No users found
+              No users found. Click "Create User" below to add users.
             </CardContent>
           </Card>
         ) : (
@@ -68,7 +94,7 @@ export default function UserManagement({ token, users, onUpdate }) {
             <Card key={worker.id} data-testid={`worker-${worker.id}`}>
               <CardHeader>
                 <div className="flex items-start justify-between">
-                  <div>
+                  <div className="flex-1">
                     <div className="flex items-center gap-2">
                       <CardTitle>{worker.name}</CardTitle>
                       <Badge variant={worker.role === 'admin' ? 'default' : 'secondary'}>
@@ -77,7 +103,16 @@ export default function UserManagement({ token, users, onUpdate }) {
                     </div>
                     <CardDescription>{worker.email}</CardDescription>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap justify-end">
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      onClick={() => openEditDialog(worker)}
+                      data-testid={`edit-user-${worker.id}`}
+                    >
+                      <Edit className="w-4 h-4 mr-2" />
+                      Edit
+                    </Button>
                     <Button 
                       size="sm" 
                       variant="outline" 
@@ -136,6 +171,50 @@ export default function UserManagement({ token, users, onUpdate }) {
             </div>
             <Button type="submit" className="w-full" disabled={loading} data-testid="submit-password-reset-btn">
               Reset Password
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editDialog} onOpenChange={setEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit User</DialogTitle>
+            <DialogDescription>
+              Update user information for {selectedUser?.name}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEditUser} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Name</Label>
+              <Input
+                placeholder="User name"
+                value={editData.name}
+                onChange={(e) => setEditData({ ...editData, name: e.target.value })}
+                required
+                data-testid="edit-user-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Role</Label>
+              <select
+                className="w-full h-10 px-3 rounded-md border border-input bg-background"
+                value={editData.role}
+                onChange={(e) => setEditData({ ...editData, role: e.target.value })}
+                data-testid="edit-user-role"
+              >
+                <option value="worker">Worker</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div className="p-4 bg-secondary rounded-md">
+              <p className="text-sm text-muted-foreground">
+                Note: To fully implement user editing, use the "Reset Password" button to change passwords, 
+                and "Delete" to remove users. Full profile editing requires additional backend endpoints.
+              </p>
+            </div>
+            <Button type="button" onClick={() => setEditDialog(false)} className="w-full">
+              Close
             </Button>
           </form>
         </DialogContent>
