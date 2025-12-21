@@ -671,6 +671,75 @@ export default function AdminDashboard({ user, token, onLogout }) {
             <AchievementManagement user={user} token={token} />
           </TabsContent>
         </Tabs>
+
+        {/* Delete Task Confirmation Dialog */}
+        <Dialog open={deleteTaskDialog} onOpenChange={setDeleteTaskDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="w-5 h-5" />
+                Delete Task
+              </DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete the task "<strong>{itemToDelete?.title}</strong>"? This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button variant="outline" onClick={() => setDeleteTaskDialog(false)} disabled={loading}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={handleDeleteTask} disabled={loading} data-testid="confirm-delete-task-btn">
+                {loading ? "Deleting..." : "Delete Task"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Error Confirmation Dialog */}
+        <Dialog open={deleteErrorDialog} onOpenChange={setDeleteErrorDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="w-5 h-5" />
+                Delete Error Record
+              </DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete this error record for <strong>{itemToDelete?.user_name}</strong>? This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button variant="outline" onClick={() => setDeleteErrorDialog(false)} disabled={loading}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={handleDeleteError} disabled={loading} data-testid="confirm-delete-error-btn">
+                {loading ? "Deleting..." : "Delete Error"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Message Confirmation Dialog */}
+        <Dialog open={deleteMessageDialog} onOpenChange={setDeleteMessageDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="w-5 h-5" />
+                Delete Message
+              </DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete this broadcast message? This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button variant="outline" onClick={() => setDeleteMessageDialog(false)} disabled={loading}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={handleDeleteMessage} disabled={loading} data-testid="confirm-delete-message-btn">
+                {loading ? "Deleting..." : "Delete Message"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </div>
   );
