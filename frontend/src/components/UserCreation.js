@@ -51,7 +51,11 @@ export default function UserCreation({ token, onUserCreated }) {
         phone: "",
         role: "worker"
       });
-      if (onUserCreated) onUserCreated();
+      if (onUserCreated) {
+        await onUserCreated();
+      }
+      // Force page reload to show new user
+      setTimeout(() => window.location.reload(), 1000);
     } catch (error) {
       toast.error(error.response?.data?.detail || "Failed to create user");
     } finally {
