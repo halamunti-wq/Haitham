@@ -64,9 +64,12 @@ export default function AdminDashboard({ user, token, onLogout }) {
         axios.get(`${API}/performance/employee-of-month`, config),
         axios.get(`${API}/shift-swaps`, config)
       ]);
-      console.log("Fetched users:", usersRes.data); // Debug log
-      setAllUsers(usersRes.data); // Store all users
-      setUsers(usersRes.data.filter(u => u.role === 'worker')); // Workers for dropdowns
+      console.log("Fetched users:", usersRes.data);
+      const allUsersList = usersRes.data || [];
+      const workersList = allUsersList.filter(u => u.role === 'worker');
+      console.log("All users:", allUsersList.length, "Workers:", workersList.length);
+      setAllUsers(allUsersList);
+      setUsers(workersList);
       setShifts(shiftsRes.data);
       setTasks(tasksRes.data);
       setErrors(errorsRes.data);
