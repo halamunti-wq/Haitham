@@ -1,0 +1,316 @@
+import { useState, useEffect } from "react";
+import axios from "axios";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Button } from "./ui/button";
+import { Label } from "./ui/label";
+import { Textarea } from "./ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { Badge } from "./ui/badge";
+import { Calendar, CheckCircle, XCircle } from "lucide-react";
+import { toast } from "sonner";
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+export default function ShiftSwapManagement({ user, token, workers, onUpdate }) {
+  const [shiftSwaps, setShiftSwaps] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [swapData, setSwapData] = useState({
+    target_id: "",
+    shift_date: "",
+    shift_type: "M",
+    reason: ""
+  });
+
+  const config = {
+    headers: { Authorization: `Bearer ${token}` }
+  };
+
+  useEffect(() => {
+    fetchSwaps();
+  }, []);
+
+  const fetchSwaps = async () => {
+    try {
+      const response = await axios.get(`${API}/shift-swaps`, config);
+      setShiftSwaps(response.data);
+    } catch (error) {
+      console.error("Error fetching swaps:", error);
+    }
+  };
+
+  const handleSubmitSwap = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await axios.post(`${API}/shift-swaps`, swapData, config);
+      toast.success("Shift swap request submitted!");
+      setDialogOpen(false);
+      setSwapData({ target_id: "", shift_date: "", shift_type: "M", reason: "" });
+      fetchSwaps();
+      if (onUpdate) onUpdate();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to request shift swap");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleWorkerApproval = async (swapId, approved) => {
+    try {
+      await axios.put(`${API}/shift-swaps/${swapId}/worker-approve`, { approved }, config);
+      toast.success(approved ? "Swap approved!" : "Swap rejected");
+      fetchSwaps();
+      if (onUpdate) onUpdate();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to process swap");
+    }
+  };
+
+  const handleAdminApproval = async (swapId, status, notes = "") => {
+    try {
+      await axios.put(`${API}/shift-swaps/${swapId}/admin-approve`, { status, admin_notes: notes }, config);
+      toast.success(`Swap ${status}!`);
+      fetchSwaps();
+      if (onUpdate) onUpdate();
+    } catch (error) {
+      toast.error("Failed to process swap");
+    }
+  };
+
+  const getShiftTypeName = (type) => {
+    const types = { M: "Morning", E: "Evening", N: "Night" };
+    return types[type] || type;
+  };
+
+  const getStatusColor = (status) => {
+    const colors = {
+      pending_worker: "bg-yellow-500",
+      approved_worker: "bg-blue-500",
+      rejected_worker: "bg-red-500",
+      pending_admin: "bg-orange-500",
+      approved: "bg-green-500",
+      rejected: "bg-red-500"
+    };
+    return colors[status] || "bg-gray-500";
+  };
+
+  const formatStatus = (status) => {
+    return status.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase());
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        {user.role === "worker" && (
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="request-swap-btn">
+                <Calendar className="w-4 h-4 mr-2" />
+                Request Shift Swap
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Request Shift Swap</DialogTitle>
+                <DialogDescription>Request to swap your shift with another worker</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSubmitSwap} className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Target Worker</Label>
+                  <Select value={swapData.target_id} onValueChange={(value) => setSwapData({ ...swapData, target_id: value })}>
+                    <SelectTrigger data-testid="swap-target-select">
+                      <SelectValue placeholder="Select worker" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {workers.filter(w => w.id !== user.id).map((worker) => (
+                        <SelectItem key={worker.id} value={worker.id}>
+                          {worker.name} ({worker.id.slice(0, 8)})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Shift Date</Label>
+                  <input
+                    type="date"
+                    className="w-full h-10 px-3 rounded-md border border-input bg-background"
+                    value={swapData.shift_date}
+                    onChange={(e) => setSwapData({ ...swapData, shift_date: e.target.value })}
+                    required
+                    data-testid="swap-date-input"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Shift Type</Label>
+                  <Select value={swapData.shift_type} onValueChange={(value) => setSwapData({ ...swapData, shift_type: value })}>
+                    <SelectTrigger data-testid="swap-shift-type-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="M">Morning</SelectItem>
+                      <SelectItem value="E">Evening</SelectItem>
+                      <SelectItem value="N">Night</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Reason</Label>
+                  <Textarea
+                    placeholder="Why do you need to swap?"
+                    value={swapData.reason}
+                    onChange={(e) => setSwapData({ ...swapData, reason: e.target.value })}
+                    required
+                    data-testid="swap-reason-input"
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading} data-testid="submit-swap-btn">
+                  Submit Request
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+
+      {/* Pending Worker Approval */}
+      {user.role === "worker" && shiftSwaps.filter(s => s.target_id === user.id && s.status === "pending_worker").length > 0 && (
+        <div>
+          <h3 className="text-xl font-semibold mb-3">Pending Your Approval</h3>
+          <div className="grid gap-4">
+            {shiftSwaps.filter(s => s.target_id === user.id && s.status === "pending_worker").map((swap) => (
+              <Card key={swap.id} className="border-l-4 border-yellow-500" data-testid={`swap-pending-approval-${swap.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle>{swap.requester_name} wants to swap with you</CardTitle>
+                      <CardDescription>
+                        Date: {swap.shift_date} | Shift: {getShiftTypeName(swap.shift_type)}
+                      </CardDescription>
+                    </div>
+                    <Badge className={getStatusColor(swap.status)}>{formatStatus(swap.status)}</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm mb-4">{swap.reason}</p>
+                  <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      onClick={() => handleWorkerApproval(swap.id, true)} 
+                      data-testid={`approve-worker-swap-${swap.id}`}
+                    >
+                      <CheckCircle className="w-4 h-4 mr-2" />
+                      Approve
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="destructive" 
+                      onClick={() => handleWorkerApproval(swap.id, false)} 
+                      data-testid={`reject-worker-swap-${swap.id}`}
+                    >
+                      <XCircle className="w-4 h-4 mr-2" />
+                      Reject
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Admin Pending Approval */}
+      {user.role === "admin" && shiftSwaps.filter(s => s.status === "pending_admin").length > 0 && (
+        <div>
+          <h3 className="text-xl font-semibold mb-3">Pending Admin Approval</h3>
+          <div className="grid gap-4">
+            {shiftSwaps.filter(s => s.status === "pending_admin").map((swap) => (
+              <Card key={swap.id} className="border-l-4 border-orange-500" data-testid={`swap-admin-pending-${swap.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle>{swap.requester_name} → {swap.target_name}</CardTitle>
+                      <CardDescription>
+                        Date: {swap.shift_date} | Shift: {getShiftTypeName(swap.shift_type)}
+                      </CardDescription>
+                    </div>
+                    <Badge className={getStatusColor(swap.status)}>{formatStatus(swap.status)}</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm mb-4">{swap.reason}</p>
+                  <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      onClick={() => handleAdminApproval(swap.id, "approved")} 
+                      data-testid={`approve-admin-swap-${swap.id}`}
+                    >
+                      <CheckCircle className="w-4 h-4 mr-2" />
+                      Approve
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="destructive" 
+                      onClick={() => handleAdminApproval(swap.id, "rejected")} 
+                      data-testid={`reject-admin-swap-${swap.id}`}
+                    >
+                      <XCircle className="w-4 h-4 mr-2" />
+                      Reject
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* All Swaps History */}
+      <div>
+        <h3 className="text-xl font-semibold mb-3">Swap History</h3>
+        <div className="grid gap-4">
+          {shiftSwaps.filter(s => s.status !== "pending_worker" && s.status !== "pending_admin").length === 0 ? (
+            <Card>
+              <CardContent className="p-8 text-center text-muted-foreground">
+                No swap history
+              </CardContent>
+            </Card>
+          ) : (
+            shiftSwaps.filter(s => s.status !== "pending_worker" && s.status !== "pending_admin").map((swap) => (
+              <Card key={swap.id} data-testid={`swap-${swap.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle className="text-lg">
+                        {user.role === "admin" ? `${swap.requester_name} → ${swap.target_name}` :
+                         swap.requester_id === user.id ? `You → ${swap.target_name}` : 
+                         `${swap.requester_name} → You`}
+                      </CardTitle>
+                      <CardDescription>
+                        Date: {swap.shift_date} | Shift: {getShiftTypeName(swap.shift_type)}
+                      </CardDescription>
+                    </div>
+                    <Badge className={getStatusColor(swap.status)}>{formatStatus(swap.status)}</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm">{swap.reason}</p>
+                  {swap.admin_notes && (
+                    <p className="text-sm text-muted-foreground mt-2">Admin: {swap.admin_notes}</p>
+                  )}
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
