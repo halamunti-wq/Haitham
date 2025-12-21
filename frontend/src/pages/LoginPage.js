@@ -52,52 +52,49 @@ export default function LoginPage({ onLogin }) {
             <p className="text-muted-foreground mt-2">Sign in to your account</p>
           </div>
 
-          <div className="w-full">
-          <div className="w-full">
-            <Card>
-              <CardHeader>
-                <CardTitle>Login</CardTitle>
-                <CardDescription>Enter your credentials to access your account</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleLogin} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="login-email">
-                      <Mail className="inline w-4 h-4 mr-2" />
-                      Email
-                    </Label>
-                    <Input
-                      id="login-email"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={loginData.email}
-                      onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
-                      required
-                      data-testid="login-email-input"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="login-password">
-                      <Lock className="inline w-4 h-4 mr-2" />
-                      Password
-                    </Label>
-                    <Input
-                      id="login-password"
-                      type="password"
-                      placeholder="••••••••"
-                      value={loginData.password}
-                      onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
-                      required
-                      data-testid="login-password-input"
-                    />
-                  </div>
-                  <Button type="submit" className="w-full" disabled={loading} data-testid="login-submit-btn">
-                    {loading ? "Logging in..." : "Login"}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Login</CardTitle>
+              <CardDescription>Enter your credentials to access your account</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="login-email">
+                    <Mail className="inline w-4 h-4 mr-2" />
+                    Email
+                  </Label>
+                  <Input
+                    id="login-email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={loginData.email}
+                    onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
+                    required
+                    data-testid="login-email-input"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="login-password">
+                    <Lock className="inline w-4 h-4 mr-2" />
+                    Password
+                  </Label>
+                  <Input
+                    id="login-password"
+                    type="password"
+                    placeholder="••••••••"
+                    value={loginData.password}
+                    onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
+                    required
+                    data-testid="login-password-input"
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading} data-testid="login-submit-btn">
+                  {loading ? "Logging in..." : "Login"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>
