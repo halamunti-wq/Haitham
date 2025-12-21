@@ -157,7 +157,7 @@ export default function PrivateMessaging({ user, token, workers }) {
         </div>
       </div>
 
-      {user.role === "admin" && sentMessages.length > 0 && (
+      {sentMessages.length > 0 && (
         <div className="mt-8">
           <h3 className="text-lg font-semibold mb-3">Sent Messages</h3>
           <div className="grid gap-4">
