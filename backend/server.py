@@ -136,7 +136,7 @@ class ShiftSwap(BaseModel):
     target_id: str
     target_name: str
     shift_date: str  # Date only, e.g., "2025-12-25"
-    shift_type: str  # M, E, N
+    shift_type: str = "M"  # M, E, N - default to Morning
     reason: str
     status: str = "pending_worker"  # pending_worker, approved_worker, rejected_worker, pending_admin, approved, rejected
     target_approval: Optional[bool] = None
