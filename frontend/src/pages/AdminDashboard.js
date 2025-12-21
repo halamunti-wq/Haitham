@@ -154,36 +154,67 @@ export default function AdminDashboard({ user, token, onLogout }) {
     }
   };
 
-  const handleDeleteError = async (errorId) => {
-    if (!window.confirm("Are you sure you want to delete this error record?")) return;
+  // Open delete dialogs
+  const openDeleteTaskDialog = (task) => {
+    setItemToDelete(task);
+    setDeleteTaskDialog(true);
+  };
+
+  const openDeleteErrorDialog = (error) => {
+    setItemToDelete(error);
+    setDeleteErrorDialog(true);
+  };
+
+  const openDeleteMessageDialog = (message) => {
+    setItemToDelete(message);
+    setDeleteMessageDialog(true);
+  };
+
+  const handleDeleteError = async () => {
+    if (!itemToDelete) return;
+    setLoading(true);
     try {
-      await axios.delete(`${API}/errors/${errorId}`, config);
+      await axios.delete(`${API}/errors/${itemToDelete.id}`, config);
       toast.success("Error deleted!");
+      setDeleteErrorDialog(false);
+      setItemToDelete(null);
       fetchData();
     } catch (error) {
       toast.error("Failed to delete error");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleDeleteTask = async (taskId) => {
-    if (!window.confirm("Are you sure you want to delete this task?")) return;
+  const handleDeleteTask = async () => {
+    if (!itemToDelete) return;
+    setLoading(true);
     try {
-      await axios.delete(`${API}/tasks/${taskId}`, config);
+      await axios.delete(`${API}/tasks/${itemToDelete.id}`, config);
       toast.success("Task deleted!");
+      setDeleteTaskDialog(false);
+      setItemToDelete(null);
       fetchData();
     } catch (error) {
       toast.error("Failed to delete task");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleDeleteMessage = async (messageId) => {
-    if (!window.confirm("Are you sure you want to delete this message?")) return;
+  const handleDeleteMessage = async () => {
+    if (!itemToDelete) return;
+    setLoading(true);
     try {
-      await axios.delete(`${API}/messages/${messageId}`, config);
+      await axios.delete(`${API}/messages/${itemToDelete.id}`, config);
       toast.success("Message deleted!");
+      setDeleteMessageDialog(false);
+      setItemToDelete(null);
       fetchData();
     } catch (error) {
       toast.error("Failed to delete message");
+    } finally {
+      setLoading(false);
     }
   };
 
