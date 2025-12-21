@@ -4,9 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "./ui/dialog";
 import { Badge } from "./ui/badge";
-import { Trash2, Key, Edit } from "lucide-react";
+import { Trash2, Key, Edit, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import UserCreation from "./UserCreation";
 
@@ -17,6 +17,7 @@ export default function UserManagement({ token, users, onUpdate }) {
   const [loading, setLoading] = useState(false);
   const [resetDialog, setResetDialog] = useState(false);
   const [editDialog, setEditDialog] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [newPassword, setNewPassword] = useState("");
   const [editData, setEditData] = useState({ name: "", role: "" });
@@ -25,15 +26,26 @@ export default function UserManagement({ token, users, onUpdate }) {
     headers: { Authorization: `Bearer ${token}` }
   };
 
-  const handleDeleteUser = async (userId, userName) => {
-    if (!window.confirm(`Are you sure you want to delete ${userName}? This action cannot be undone.`)) return;
+  const openDeleteDialog = (user) => {
+    setSelectedUser(user);
+    setDeleteDialog(true);
+  };
+
+  const handleDeleteUser = async () => {
+    if (!selectedUser) return;
+    setLoading(true);
     
     try {
-      await axios.delete(`${API}/users/${userId}`, config);
+      await axios.delete(`${API}/users/${selectedUser.id}`, config);
       toast.success("User deleted successfully!");
+      setDeleteDialog(false);
+      setSelectedUser(null);
       if (onUpdate) onUpdate();
     } catch (error) {
+      console.error("Delete error:", error);
       toast.error("Failed to delete user");
+    } finally {
+      setLoading(false);
     }
   };
 
