@@ -79,6 +79,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
       setShiftSwaps(swapsRes.data);
     } catch (error) {
       console.error("Error fetching data:", error);
+      console.error("Error details:", error.response?.data);
     }
   };
 
