@@ -9,7 +9,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { Trophy, MessageSquare, AlertTriangle, Users, ClipboardList, LogOut, UserCircle, RefreshCw, Send, CheckCircle, XCircle, Edit, Trash2 } from "lucide-react";
 import PrivateMessaging from "../components/PrivateMessaging";
@@ -43,6 +43,12 @@ export default function AdminDashboard({ user, token, onLogout }) {
 
   const [taskDialog, setTaskDialog] = useState(false);
   const [taskData, setTaskData] = useState({ assigned_to: "", title: "", description: "", due_date: "" });
+
+  // Delete confirmation dialogs
+  const [deleteTaskDialog, setDeleteTaskDialog] = useState(false);
+  const [deleteErrorDialog, setDeleteErrorDialog] = useState(false);
+  const [deleteMessageDialog, setDeleteMessageDialog] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState(null);
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
