@@ -584,11 +584,12 @@ async def request_shift_swap(swap: ShiftSwapRequest, current_user: User = Depend
         target_id=swap.target_id,
         target_name=target_user['name'],
         shift_date=swap.shift_date,
-        reason=swap.reason
+        shift_type=swap.shift_type,
+        reason=swap.reason,
+        status="pending_worker"
     )
     doc = swap_obj.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
-    doc['shift_date'] = doc['shift_date'].isoformat()
     
     await db.shift_swaps.insert_one(doc)
     return swap_obj
@@ -606,17 +607,39 @@ async def get_shift_swaps(current_user: User = Depends(get_current_user)):
     for swap in swaps:
         if isinstance(swap.get('created_at'), str):
             swap['created_at'] = datetime.fromisoformat(swap['created_at'])
-        if isinstance(swap.get('shift_date'), str):
-            swap['shift_date'] = datetime.fromisoformat(swap['shift_date'])
     return swaps
 
-@api_router.put("/shift-swaps/{swap_id}/approve")
-async def approve_shift_swap(swap_id: str, approval: ShiftSwapApproval, current_admin: User = Depends(get_current_admin)):
+@api_router.put("/shift-swaps/{swap_id}/worker-approve")
+async def worker_approve_shift_swap(swap_id: str, approval: ShiftSwapWorkerApproval, current_user: User = Depends(get_current_user)):
+    # Get the swap
+    swap = await db.shift_swaps.find_one({"id": swap_id}, {"_id": 0})
+    if not swap:
+        raise HTTPException(status_code=404, detail="Swap not found")
+    
+    # Only target worker can approve
+    if swap['target_id'] != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the target worker can approve")
+    
+    if approval.approved:
+        await db.shift_swaps.update_one(
+            {"id": swap_id},
+            {"$set": {"status": "pending_admin", "target_approval": True}}
+        )
+        return {"message": "Swap approved by worker, now pending admin approval"}
+    else:
+        await db.shift_swaps.update_one(
+            {"id": swap_id},
+            {"$set": {"status": "rejected_worker", "target_approval": False}}
+        )
+        return {"message": "Swap rejected by worker"}
+
+@api_router.put("/shift-swaps/{swap_id}/admin-approve")
+async def admin_approve_shift_swap(swap_id: str, approval: ShiftSwapApproval, current_admin: User = Depends(get_current_admin)):
     await db.shift_swaps.update_one(
         {"id": swap_id},
         {"$set": {"status": approval.status, "admin_notes": approval.admin_notes}}
     )
-    return {"message": "Shift swap updated"}
+    return {"message": "Shift swap updated by admin"}
 
 # Performance routes
 @api_router.get("/performance/calculate")
