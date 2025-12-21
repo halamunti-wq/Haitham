@@ -550,7 +550,16 @@ export default function AdminDashboard({ user, token, onLogout }) {
                     <CardDescription>{formatDateTime(message.broadcast_time)}</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <p className="leading-relaxed">{message.content}</p>
+                    <p className="leading-relaxed mb-4">{message.content}</p>
+                    <Button 
+                      size="sm" 
+                      variant="destructive" 
+                      onClick={() => handleDeleteMessage(message.id)}
+                      data-testid={`delete-message-${message.id}`}
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Delete
+                    </Button>
                   </CardContent>
                 </Card>
               ))}
