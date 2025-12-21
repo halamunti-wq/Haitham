@@ -291,7 +291,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
           </TabsList>
 
           <TabsContent value="users" className="space-y-4">
-            <UserManagement token={token} users={users} onUpdate={fetchData} />
+            <UserManagement token={token} users={allUsers} onUpdate={fetchData} />
           </TabsContent>
 
           <TabsContent value="tasks" className="space-y-4">
