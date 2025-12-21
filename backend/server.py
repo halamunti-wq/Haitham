@@ -48,7 +48,7 @@ class UserCreate(BaseModel):
     role: str = "worker"  # worker or admin
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    username: str  # Can be name or email
     password: str
 
 class User(BaseModel):
