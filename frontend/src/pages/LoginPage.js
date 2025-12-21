@@ -5,13 +5,13 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { toast } from "sonner";
-import { Lock, Mail } from "lucide-react";
+import { Lock, User } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 export default function LoginPage({ onLogin }) {
-  const [loginData, setLoginData] = useState({ email: "", password: "" });
+  const [loginData, setLoginData] = useState({ username: "", password: "" });
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async (e) => {
@@ -60,18 +60,18 @@ export default function LoginPage({ onLogin }) {
             <CardContent>
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="login-email">
-                    <Mail className="inline w-4 h-4 mr-2" />
-                    Email
+                  <Label htmlFor="login-username">
+                    <User className="inline w-4 h-4 mr-2" />
+                    Username
                   </Label>
                   <Input
-                    id="login-email"
-                    type="email"
-                    placeholder="you@example.com"
-                    value={loginData.email}
-                    onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
+                    id="login-username"
+                    type="text"
+                    placeholder="Enter your name"
+                    value={loginData.username}
+                    onChange={(e) => setLoginData({ ...loginData, username: e.target.value })}
                     required
-                    data-testid="login-email-input"
+                    data-testid="login-username-input"
                   />
                 </div>
                 <div className="space-y-2">
