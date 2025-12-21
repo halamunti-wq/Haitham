@@ -15,7 +15,6 @@ export default function UserCreation({ token, onUserCreated }) {
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [userData, setUserData] = useState({
-    email: "",
     password: "",
     name: "",
     phone: "",
@@ -26,15 +25,27 @@ export default function UserCreation({ token, onUserCreated }) {
     headers: { Authorization: `Bearer ${token}` }
   };
 
+  const generateEmail = (name) => {
+    // Generate email from name: "John Doe" -> "john.doe@company.com"
+    const cleanName = name.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim().replace(/\s+/g, '.');
+    return `${cleanName}@company.com`;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      await axios.post(`${API}/admin/users`, userData, config);
-      toast.success("User created successfully!");
+      // Generate email from name
+      const email = generateEmail(userData.name);
+      const submitData = {
+        ...userData,
+        email: email
+      };
+      
+      await axios.post(`${API}/admin/users`, submitData, config);
+      toast.success(`User created successfully! Email: ${email}`);
       setDialogOpen(false);
       setUserData({
-        email: "",
         password: "",
         name: "",
         phone: "",
@@ -71,17 +82,11 @@ export default function UserCreation({ token, onUserCreated }) {
               required
               data-testid="user-name-input"
             />
-          </div>
-          <div className="space-y-2">
-            <Label>Email</Label>
-            <Input
-              type="email"
-              placeholder="john@example.com"
-              value={userData.email}
-              onChange={(e) => setUserData({ ...userData, email: e.target.value })}
-              required
-              data-testid="user-email-input"
-            />
+            {userData.name && (
+              <p className="text-xs text-muted-foreground">
+                Email will be: {generateEmail(userData.name)}
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label>Password</Label>
