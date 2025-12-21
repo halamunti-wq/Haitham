@@ -56,16 +56,11 @@ export default function UserManagement({ token, users, onUpdate }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold tracking-tight">Workers</h2>
-        <UserCreation token={token} onUserCreated={onUpdate} />
-      </div>
-
       <div className="grid gap-4">
         {users.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center text-muted-foreground">
-              No workers found
+              No users found
             </CardContent>
           </Card>
         ) : (
@@ -74,7 +69,12 @@ export default function UserManagement({ token, users, onUpdate }) {
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div>
-                    <CardTitle>{worker.name}</CardTitle>
+                    <div className="flex items-center gap-2">
+                      <CardTitle>{worker.name}</CardTitle>
+                      <Badge variant={worker.role === 'admin' ? 'default' : 'secondary'}>
+                        {worker.role}
+                      </Badge>
+                    </div>
                     <CardDescription>{worker.email}</CardDescription>
                   </div>
                   <div className="flex gap-2">
