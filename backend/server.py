@@ -155,9 +155,13 @@ class Performance(BaseModel):
     user_id: str
     user_name: str
     error_count: int
+    achievement_count: int
+    total_points: float
     grade: str  # A, B, C, D, F
     attendance_rate: float
     calculated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    month: Optional[str] = None  # Format: YYYY-MM for monthly records
+    is_annual: bool = False  # True for annual summary
 
 # New models for additional features
 class PrivateMessage(BaseModel):
