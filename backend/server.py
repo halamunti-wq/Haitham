@@ -548,6 +548,11 @@ async def update_task_status(task_id: str, update: TaskUpdate, current_user: Use
     await db.tasks.update_one({"id": task_id}, {"$set": {"status": update.status}})
     return {"message": "Task updated"}
 
+@api_router.delete("/tasks/{task_id}")
+async def delete_task(task_id: str, current_admin: User = Depends(get_current_admin)):
+    await db.tasks.delete_one({"id": task_id})
+    return {"message": "Task deleted"}
+
 # Message routes
 @api_router.post("/messages", response_model=Message)
 async def broadcast_message(message: MessageCreate, current_admin: User = Depends(get_current_admin)):
