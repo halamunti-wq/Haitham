@@ -401,10 +401,19 @@ export default function AdminDashboard({ user, token, onLogout }) {
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-sm">{task.description}</p>
+                    <p className="text-sm mb-4">{task.description}</p>
                     {task.due_date && (
-                      <p className="text-sm text-muted-foreground mt-2">Due: {formatDateTime(task.due_date)}</p>
+                      <p className="text-sm text-muted-foreground mb-4">Due: {formatDateTime(task.due_date)}</p>
                     )}
+                    <Button 
+                      size="sm" 
+                      variant="destructive" 
+                      onClick={() => handleDeleteTask(task.id)}
+                      data-testid={`delete-task-${task.id}`}
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Delete
+                    </Button>
                   </CardContent>
                 </Card>
               ))}
