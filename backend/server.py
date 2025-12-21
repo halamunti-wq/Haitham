@@ -616,46 +616,149 @@ async def approve_shift_swap(swap_id: str, approval: ShiftSwapApproval, current_
 @api_router.get("/performance/calculate")
 async def calculate_performance(current_admin: User = Depends(get_current_admin)):
     users = await db.users.find({"role": "worker"}, {"_id": 0}).to_list(1000)
+    current_month = datetime.now(timezone.utc).strftime('%Y-%m')
     
     performances = []
     for user in users:
-        # Count errors
-        error_count = await db.errors.count_documents({"user_id": user['id']})
+        # Get errors for current month
+        errors = await db.errors.find({"user_id": user['id']}, {"_id": 0}).to_list(1000)
+        monthly_errors = [e for e in errors if datetime.fromisoformat(e['created_at']).strftime('%Y-%m') == current_month]
+        
+        # Get approved achievements for current month
+        achievements = await db.achievements.find(
+            {"user_id": user['id'], "status": "approved"}, 
+            {"_id": 0}
+        ).to_list(1000)
+        monthly_achievements = [a for a in achievements if datetime.fromisoformat(a['created_at']).strftime('%Y-%m') == current_month]
+        
+        # Calculate points
+        total_points = 100  # Start with base 100 points
+        
+        # Deduct points for errors
+        for error in monthly_errors:
+            severity = error['severity']
+            if severity == 'high':
+                total_points -= 5
+            elif severity == 'medium':
+                total_points -= 3
+            elif severity == 'low':
+                total_points -= 2
+        
+        # Add points for achievements
+        for achievement in monthly_achievements:
+            category = achievement['category']
+            importance = achievement['importance']
+            
+            if category == 'safety':
+                if importance == 'high':
+                    total_points += 10
+                elif importance == 'medium':
+                    total_points += 8
+                elif importance == 'low':
+                    total_points += 5
+            elif category == 'teamwork':
+                if importance == 'high':
+                    total_points += 8
+                elif importance == 'medium':
+                    total_points += 5
+                elif importance == 'low':
+                    total_points += 3
+            elif category == 'excellence':
+                if importance == 'high':
+                    total_points += 10
+                elif importance == 'medium':
+                    total_points += 7
+                elif importance == 'low':
+                    total_points += 4
+            elif category == 'innovation':
+                if importance == 'high':
+                    total_points += 15
+                elif importance == 'medium':
+                    total_points += 10
+                elif importance == 'low':
+                    total_points += 8
+        
+        # Calculate grade based on points
+        if total_points >= 90:
+            grade = "A"
+        elif total_points >= 80:
+            grade = "B"
+        elif total_points >= 70:
+            grade = "C"
+        elif total_points >= 60:
+            grade = "D"
+        else:
+            grade = "F"
         
         # Calculate attendance rate
         total_shifts = await db.shifts.count_documents({"user_id": user['id']})
         completed_shifts = await db.shifts.count_documents({"user_id": user['id'], "status": "completed"})
         attendance_rate = (completed_shifts / total_shifts * 100) if total_shifts > 0 else 100
         
-        # Calculate grade based on errors
-        if error_count == 0:
-            grade = "A"
-        elif error_count <= 2:
-            grade = "B"
-        elif error_count <= 5:
-            grade = "C"
-        elif error_count <= 8:
-            grade = "D"
-        else:
-            grade = "F"
-        
         perf = Performance(
             user_id=user['id'],
             user_name=user['name'],
-            error_count=error_count,
+            error_count=len(monthly_errors),
+            achievement_count=len(monthly_achievements),
+            total_points=total_points,
             grade=grade,
-            attendance_rate=attendance_rate
+            attendance_rate=attendance_rate,
+            month=current_month,
+            is_annual=False
         )
         
         doc = perf.model_dump()
         doc['calculated_at'] = doc['calculated_at'].isoformat()
         
-        # Upsert performance
+        # Upsert monthly performance
         await db.performance.update_one(
-            {"user_id": user['id']},
+            {"user_id": user['id'], "month": current_month, "is_annual": False},
             {"$set": doc},
             upsert=True
         )
+        
+        # Calculate annual performance (mean of all monthly performances)
+        all_monthly_perfs = await db.performance.find(
+            {"user_id": user['id'], "is_annual": False},
+            {"_id": 0}
+        ).to_list(1000)
+        
+        if all_monthly_perfs:
+            avg_points = sum(p['total_points'] for p in all_monthly_perfs) / len(all_monthly_perfs)
+            avg_errors = sum(p['error_count'] for p in all_monthly_perfs) / len(all_monthly_perfs)
+            avg_achievements = sum(p['achievement_count'] for p in all_monthly_perfs) / len(all_monthly_perfs)
+            
+            if avg_points >= 90:
+                annual_grade = "A"
+            elif avg_points >= 80:
+                annual_grade = "B"
+            elif avg_points >= 70:
+                annual_grade = "C"
+            elif avg_points >= 60:
+                annual_grade = "D"
+            else:
+                annual_grade = "F"
+            
+            annual_perf = Performance(
+                user_id=user['id'],
+                user_name=user['name'],
+                error_count=int(avg_errors),
+                achievement_count=int(avg_achievements),
+                total_points=avg_points,
+                grade=annual_grade,
+                attendance_rate=attendance_rate,
+                is_annual=True
+            )
+            
+            annual_doc = annual_perf.model_dump()
+            annual_doc['calculated_at'] = annual_doc['calculated_at'].isoformat()
+            
+            await db.performance.update_one(
+                {"user_id": user['id'], "is_annual": True},
+                {"$set": annual_doc},
+                upsert=True
+            )
+        
         performances.append(perf)
     
     return performances
