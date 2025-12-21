@@ -33,7 +33,7 @@ export default function PrivateMessaging({ user, token, workers }) {
     try {
       const [receivedRes, sentRes] = await Promise.all([
         axios.get(`${API}/messages/private/my-messages`, config),
-        user.role === "admin" ? axios.get(`${API}/messages/private/sent`, config) : Promise.resolve({ data: [] })
+        axios.get(`${API}/messages/private/sent`, config)
       ]);
       setMessages(receivedRes.data);
       setSentMessages(sentRes.data);
