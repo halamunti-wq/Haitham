@@ -12,7 +12,6 @@ const API = `${BACKEND_URL}/api`;
 
 export default function LoginPage({ onLogin }) {
   const [loginData, setLoginData] = useState({ email: "", password: "" });
-  const [registerData, setRegisterData] = useState({ email: "", password: "", name: "", role: "worker" });
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async (e) => {
