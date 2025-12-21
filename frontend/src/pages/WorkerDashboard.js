@@ -377,97 +377,15 @@ export default function WorkerDashboard({ user, token, onLogout }) {
           </TabsContent>
 
           <TabsContent value="swaps" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold tracking-tight">Shift Swaps</h2>
-              <Dialog open={swapDialog} onOpenChange={setSwapDialog}>
-                <DialogTrigger asChild>
-                  <Button data-testid="request-swap-btn">
-                    <Calendar className="w-4 h-4 mr-2" />
-                    Request Swap
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Request Shift Swap</DialogTitle>
-                    <DialogDescription>Request to swap your shift with another worker</DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={handleShiftSwapRequest} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Target Worker ID</Label>
-                      <Input
-                        placeholder="Worker ID to swap with"
-                        value={swapData.target_id}
-                        onChange={(e) => setSwapData({ ...swapData, target_id: e.target.value })}
-                        required
-                        data-testid="swap-target-input"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Shift Date</Label>
-                      <Input
-                        type="datetime-local"
-                        value={swapData.shift_date}
-                        onChange={(e) => setSwapData({ ...swapData, shift_date: e.target.value })}
-                        required
-                        data-testid="swap-date-input"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Reason</Label>
-                      <Textarea
-                        placeholder="Why do you need to swap?"
-                        value={swapData.reason}
-                        onChange={(e) => setSwapData({ ...swapData, reason: e.target.value })}
-                        required
-                        data-testid="swap-reason-input"
-                      />
-                    </div>
-                    <Button type="submit" className="w-full" disabled={loading} data-testid="submit-swap-btn">
-                      Submit Request
-                    </Button>
-                  </form>
-                </DialogContent>
-              </Dialog>
-            </div>
-            <div className="grid gap-4">
-              {shiftSwaps.length === 0 ? (
-                <Card>
-                  <CardContent className="p-8 text-center text-muted-foreground">
-                    No shift swap requests
-                  </CardContent>
-                </Card>
-              ) : (
-                shiftSwaps.map((swap) => (
-                  <Card key={swap.id} data-testid={`swap-${swap.id}`}>
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-lg">
-                          {swap.requester_id === user.id ? `You → ${swap.target_name}` : `${swap.requester_name} → You`}
-                        </CardTitle>
-                        <Badge variant={swap.status === 'approved' ? 'default' : swap.status === 'rejected' ? 'destructive' : 'secondary'}>
-                          {swap.status}
-                        </Badge>
-                      </div>
-                      <CardDescription>Shift Date: {formatDateTime(swap.shift_date)}</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm">{swap.reason}</p>
-                      {swap.admin_notes && (
-                        <p className="text-sm text-muted-foreground mt-2">Admin: {swap.admin_notes}</p>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))
-              )}
-            </div>
+            <ShiftSwapManagement user={user} token={token} workers={workers} onUpdate={fetchData} />
           </TabsContent>
 
           <TabsContent value="private" className="space-y-4">
-            <PrivateMessaging user={user} token={token} workers={[]} />
+            <PrivateMessaging user={user} token={token} workers={workers} />
           </TabsContent>
 
           <TabsContent value="roaster" className="space-y-4">
-            <RoasterManagement user={user} token={token} workers={[]} />
+            <RoasterManagement user={user} token={token} workers={workers} />
           </TabsContent>
 
           <TabsContent value="broadcasts" className="space-y-4">
