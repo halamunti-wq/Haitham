@@ -289,26 +289,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
           </TabsList>
 
           <TabsContent value="users" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold tracking-tight">Workers</h2>
-              <UserCreation token={token} onUserCreated={fetchData} />
-            </div>
-            <div className="grid gap-4">
-              {users.map((worker) => (
-                <Card key={worker.id} data-testid={`worker-${worker.id}`}>
-                  <CardHeader>
-                    <CardTitle>{worker.name}</CardTitle>
-                    <CardDescription>{worker.email}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-sm text-muted-foreground">
-                      <p>ID: {worker.id}</p>
-                      <p>Joined: {formatDateTime(worker.created_at)}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <UserManagement token={token} users={users} onUpdate={fetchData} />
           </TabsContent>
 
           <TabsContent value="tasks" className="space-y-4">
