@@ -86,7 +86,7 @@ export default function UserManagement({ token, users, onUpdate }) {
         {!users || users.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center text-muted-foreground">
-              No users found. Click "Create User" below to add users.
+              {users === null || users === undefined ? "Loading users..." : "No users found. Click \"Create User\" below to add users."}
             </CardContent>
           </Card>
         ) : (
