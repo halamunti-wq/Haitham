@@ -65,16 +65,10 @@ export default function LoginPage({ onLogin }) {
               data-testid="login-logo"
             />
             <h2 className="text-3xl font-bold tracking-tight">Welcome Back</h2>
-            <p className="text-muted-foreground mt-2">Sign in to your account or create a new one</p>
+            <p className="text-muted-foreground mt-2">Sign in to your account</p>
           </div>
 
-          <Tabs defaultValue="login" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login" data-testid="login-tab">Login</TabsTrigger>
-              <TabsTrigger value="register" data-testid="register-tab">Register</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="login">
+          <div className="w-full">
               <Card>
                 <CardHeader>
                   <CardTitle>Login</CardTitle>
