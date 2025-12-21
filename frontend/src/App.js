@@ -7,6 +7,15 @@ import ProfilePage from "./pages/ProfilePage";
 import { Toaster } from "./components/ui/sonner";
 import "./App.css";
 
+// Helper function to apply theme
+const applyTheme = (theme) => {
+  if (theme === "dark") {
+    document.documentElement.classList.add("dark");
+  } else {
+    document.documentElement.classList.remove("dark");
+  }
+};
+
 function App() {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
@@ -15,8 +24,13 @@ function App() {
     const savedToken = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
     if (savedToken && savedUser) {
+      const parsedUser = JSON.parse(savedUser);
       setToken(savedToken);
-      setUser(JSON.parse(savedUser));
+      setUser(parsedUser);
+      // Apply saved theme preference on app load
+      if (parsedUser.preferences?.theme) {
+        applyTheme(parsedUser.preferences.theme);
+      }
     }
   }, []);
 
@@ -25,6 +39,10 @@ function App() {
     localStorage.setItem('user', JSON.stringify(user));
     setToken(token);
     setUser(user);
+    // Apply theme on login
+    if (user.preferences?.theme) {
+      applyTheme(user.preferences.theme);
+    }
   };
 
   const handleLogout = () => {
