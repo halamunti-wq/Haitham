@@ -73,31 +73,30 @@ export default function PrivateMessaging({ user, token, workers }) {
 
   return (
     <div className="space-y-4">
-      {user.role === "admin" && (
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold tracking-tight">Private Messages</h2>
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="send-private-message-btn">
-                <Send className="w-4 h-4 mr-2" />
-                Send Private Message
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Send Private Message</DialogTitle>
-                <DialogDescription>Send a message to a specific employee</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSendMessage} className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Recipient</Label>
-                  <Select value={messageData.to_user_id} onValueChange={(value) => setMessageData({ ...messageData, to_user_id: value })}>
-                    <SelectTrigger data-testid="message-recipient-select">
-                      <SelectValue placeholder="Select employee" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {workers.map((worker) => (
-                        <SelectItem key={worker.id} value={worker.id}>{worker.name}</SelectItem>
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold tracking-tight">Private Messages</h2>
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <DialogTrigger asChild>
+            <Button data-testid="send-private-message-btn">
+              <Send className="w-4 h-4 mr-2" />
+              Send Message
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Send Private Message</DialogTitle>
+              <DialogDescription>Send a message to another user</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSendMessage} className="space-y-4">
+              <div className="space-y-2">
+                <Label>Recipient</Label>
+                <Select value={messageData.to_user_id} onValueChange={(value) => setMessageData({ ...messageData, to_user_id: value })}>
+                  <SelectTrigger data-testid="message-recipient-select">
+                    <SelectValue placeholder="Select user" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {workers.filter(w => w.id !== user.id).map((worker) => (
+                      <SelectItem key={worker.id} value={worker.id}>{worker.name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
