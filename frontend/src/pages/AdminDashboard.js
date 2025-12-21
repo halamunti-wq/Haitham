@@ -159,6 +159,28 @@ export default function AdminDashboard({ user, token, onLogout }) {
     }
   };
 
+  const handleDeleteTask = async (taskId) => {
+    if (!window.confirm("Are you sure you want to delete this task?")) return;
+    try {
+      await axios.delete(`${API}/tasks/${taskId}`, config);
+      toast.success("Task deleted!");
+      fetchData();
+    } catch (error) {
+      toast.error("Failed to delete task");
+    }
+  };
+
+  const handleDeleteMessage = async (messageId) => {
+    if (!window.confirm("Are you sure you want to delete this message?")) return;
+    try {
+      await axios.delete(`${API}/messages/${messageId}`, config);
+      toast.success("Message deleted!");
+      fetchData();
+    } catch (error) {
+      toast.error("Failed to delete message");
+    }
+  };
+
   const handleApproveSwap = async (swapId, status, notes) => {
     setLoading(true);
     try {
