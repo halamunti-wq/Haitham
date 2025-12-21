@@ -532,7 +532,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
                   </CardHeader>
                   <CardContent>
                     <p className="text-sm mb-4">{error.description}</p>
-                    <Button size="sm" variant="destructive" onClick={() => handleDeleteError(error.id)} data-testid={`delete-error-${error.id}`}>
+                    <Button size="sm" variant="destructive" onClick={() => openDeleteErrorDialog(error)} data-testid={`delete-error-${error.id}`}>
                       <Trash2 className="w-4 h-4 mr-2" />
                       Delete
                     </Button>
