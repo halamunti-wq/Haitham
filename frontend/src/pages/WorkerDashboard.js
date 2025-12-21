@@ -55,7 +55,6 @@ export default function WorkerDashboard({ user, token, onLogout }) {
         axios.get(`${API}/shift-swaps`, config),
         axios.get(`${API}/users`, config).catch(() => ({ data: [] })) // Fetch all users for swap dropdown
       ]);
-      ]);
       setActiveShift(activeShiftRes.data);
       setShifts(shiftsRes.data);
       setTasks(tasksRes.data);
@@ -63,6 +62,7 @@ export default function WorkerDashboard({ user, token, onLogout }) {
       setErrors(errorsRes.data);
       setPerformance(performanceRes.data[0] || null);
       setShiftSwaps(swapsRes.data);
+      setWorkers(usersRes.data || []);
     } catch (error) {
       console.error("Error fetching data:", error);
     }
