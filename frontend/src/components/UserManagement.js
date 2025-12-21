@@ -137,7 +137,7 @@ export default function UserManagement({ token, users, onUpdate }) {
                     <Button 
                       size="sm" 
                       variant="destructive" 
-                      onClick={() => handleDeleteUser(worker.id, worker.name)}
+                      onClick={() => openDeleteDialog(worker)}
                       data-testid={`delete-user-${worker.id}`}
                     >
                       <Trash2 className="w-4 h-4 mr-2" />
