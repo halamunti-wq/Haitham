@@ -4,9 +4,11 @@ import axios from "axios";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Label } from "../components/ui/label";
+import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Save, Lock, Upload } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -18,6 +20,14 @@ export default function ProfilePage({ user, token, onLogout }) {
     theme: "light"
   });
   const [loading, setLoading] = useState(false);
+  const [photoDialog, setPhotoDialog] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [passwordDialog, setPasswordDialog] = useState(false);
+  const [passwordData, setPasswordData] = useState({
+    old_password: "",
+    new_password: "",
+    confirm_password: ""
+  });
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
@@ -34,8 +44,53 @@ export default function ProfilePage({ user, token, onLogout }) {
     try {
       await axios.put(`${API}/users/preferences`, preferences, config);
       toast.success("Preferences saved!");
+      
+      // Apply theme
+      if (preferences.theme === "dark") {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
     } catch (error) {
       toast.error("Failed to save preferences");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePhotoUpload = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await axios.put(`${API}/users/${user.id}/photo?photo_url=${encodeURIComponent(photoUrl)}`, {}, config);
+      toast.success("Photo updated!");
+      setPhotoDialog(false);
+      setPhotoUrl("");
+      window.location.reload();
+    } catch (error) {
+      toast.error("Failed to update photo");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (passwordData.new_password !== passwordData.confirm_password) {
+      toast.error("New passwords don't match!");
+      return;
+    }
+    setLoading(true);
+    try {
+      await axios.put(`${API}/users/change-password`, {
+        old_password: passwordData.old_password,
+        new_password: passwordData.new_password
+      }, config);
+      toast.success("Password changed successfully!");
+      setPasswordDialog(false);
+      setPasswordData({ old_password: "", new_password: "", confirm_password: "" });
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to change password");
     } finally {
       setLoading(false);
     }
@@ -62,7 +117,54 @@ export default function ProfilePage({ user, token, onLogout }) {
             <CardTitle>User Information</CardTitle>
             <CardDescription>Your account details</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
+            <div className="flex items-center gap-6">
+              <div className="relative">
+                {user.photo_url ? (
+                  <img 
+                    src={user.photo_url} 
+                    alt="Profile" 
+                    className="w-24 h-24 rounded-full object-cover border-4 border-primary"
+                  />
+                ) : (
+                  <div className="w-24 h-24 rounded-full bg-black flex items-center justify-center text-white text-3xl font-bold">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                )}
+              </div>
+              <div className="flex-1">
+                <Dialog open={photoDialog} onOpenChange={setPhotoDialog}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" data-testid="upload-photo-btn">
+                      <Upload className="w-4 h-4 mr-2" />
+                      Upload Photo
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Upload Profile Photo</DialogTitle>
+                      <DialogDescription>Enter the URL of your profile photo</DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handlePhotoUpload} className="space-y-4">
+                      <div className="space-y-2">
+                        <Label>Photo URL</Label>
+                        <Input
+                          placeholder="https://example.com/photo.jpg"
+                          value={photoUrl}
+                          onChange={(e) => setPhotoUrl(e.target.value)}
+                          required
+                          data-testid="photo-url-input"
+                        />
+                      </div>
+                      <Button type="submit" className="w-full" disabled={loading} data-testid="submit-photo-btn">
+                        Upload Photo
+                      </Button>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </div>
+
             <div>
               <Label className="text-sm text-muted-foreground">Name</Label>
               <p className="text-lg font-semibold">{user.name}</p>
@@ -79,6 +181,59 @@ export default function ProfilePage({ user, token, onLogout }) {
               <Label className="text-sm text-muted-foreground">User ID</Label>
               <p className="text-sm text-muted-foreground">{user.id}</p>
             </div>
+            
+            <Dialog open={passwordDialog} onOpenChange={setPasswordDialog}>
+              <DialogTrigger asChild>
+                <Button variant="outline" data-testid="change-password-btn">
+                  <Lock className="w-4 h-4 mr-2" />
+                  Change Password
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Change Password</DialogTitle>
+                  <DialogDescription>Enter your current and new password</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleChangePassword} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Current Password</Label>
+                    <Input
+                      type="password"
+                      placeholder="••••••••"
+                      value={passwordData.old_password}
+                      onChange={(e) => setPasswordData({ ...passwordData, old_password: e.target.value })}
+                      required
+                      data-testid="old-password-input"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>New Password</Label>
+                    <Input
+                      type="password"
+                      placeholder="••••••••"
+                      value={passwordData.new_password}
+                      onChange={(e) => setPasswordData({ ...passwordData, new_password: e.target.value })}
+                      required
+                      data-testid="new-password-input"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Confirm New Password</Label>
+                    <Input
+                      type="password"
+                      placeholder="••••••••"
+                      value={passwordData.confirm_password}
+                      onChange={(e) => setPasswordData({ ...passwordData, confirm_password: e.target.value })}
+                      required
+                      data-testid="confirm-password-input"
+                    />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={loading} data-testid="submit-password-btn">
+                    Change Password
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
           </CardContent>
         </Card>
 
