@@ -119,7 +119,7 @@ export default function PrivateMessaging({ user, token, workers }) {
             </DialogContent>
           </Dialog>
         </div>
-      )}
+      </div>
 
       <div>
         <h3 className="text-lg font-semibold mb-3">Received Messages</h3>
