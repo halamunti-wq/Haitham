@@ -266,8 +266,8 @@ export default function AdminDashboard({ user, token, onLogout }) {
                 </div>
                 <div>
                   <h3 className="text-2xl font-bold">{employeeOfMonth.user_name}</h3>
-                  <p className="text-lg">Grade: {employeeOfMonth.grade} | Errors: {employeeOfMonth.error_count}</p>
-                  <p className="text-sm">Attendance: {employeeOfMonth.attendance_rate.toFixed(1)}%</p>
+                  <p className="text-lg">Grade: {employeeOfMonth.grade} | Points: {employeeOfMonth.total_points?.toFixed(0) || 0}</p>
+                  <p className="text-sm">Errors: {employeeOfMonth.error_count} | Achievements: {employeeOfMonth.achievement_count || 0} | Attendance: {employeeOfMonth.attendance_rate.toFixed(1)}%</p>
                 </div>
               </div>
             </CardContent>
