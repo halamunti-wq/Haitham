@@ -314,7 +314,14 @@ async def register(user: UserCreate):
 
 @api_router.post("/auth/login")
 async def login(credentials: UserLogin):
-    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    # Search by name (case-insensitive) or email
+    user = await db.users.find_one(
+        {"$or": [
+            {"name": {"$regex": f"^{credentials.username}$", "$options": "i"}},
+            {"email": credentials.username.lower()}
+        ]}, 
+        {"_id": 0}
+    )
     if not user or not verify_password(credentials.password, user['password_hash']):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
