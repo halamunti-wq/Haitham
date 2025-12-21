@@ -16,7 +16,8 @@ import PrivateMessaging from "../components/PrivateMessaging";
 import RoasterManagement from "../components/RoasterManagement";
 import AchievementManagement from "../components/AchievementManagement";
 import EmployeeBroadcasts from "../components/EmployeeBroadcasts";
-import UserCreation from "../components/UserCreation";
+import UserManagement from "../components/UserManagement";
+import ShiftSwapManagement from "../components/ShiftSwapManagement";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
