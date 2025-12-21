@@ -575,6 +575,11 @@ async def get_messages(current_user: User = Depends(get_current_user)):
             msg['broadcast_time'] = datetime.fromisoformat(msg['broadcast_time'])
     return messages
 
+@api_router.delete("/messages/{message_id}")
+async def delete_message(message_id: str, current_admin: User = Depends(get_current_admin)):
+    await db.messages.delete_one({"id": message_id})
+    return {"message": "Message deleted"}
+
 # Shift swap routes
 @api_router.post("/shift-swaps", response_model=ShiftSwap)
 async def request_shift_swap(swap: ShiftSwapRequest, current_user: User = Depends(get_current_user)):
