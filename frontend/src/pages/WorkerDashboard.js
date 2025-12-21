@@ -45,14 +45,16 @@ export default function WorkerDashboard({ user, token, onLogout }) {
 
   const fetchData = async () => {
     try {
-      const [activeShiftRes, shiftsRes, tasksRes, messagesRes, errorsRes, performanceRes, swapsRes] = await Promise.all([
+      const [activeShiftRes, shiftsRes, tasksRes, messagesRes, errorsRes, performanceRes, swapsRes, usersRes] = await Promise.all([
         axios.get(`${API}/shifts/active`, config),
         axios.get(`${API}/shifts/my-shifts`, config),
         axios.get(`${API}/tasks/my-tasks`, config),
         axios.get(`${API}/messages`, config),
         axios.get(`${API}/errors/user/${user.id}`, config),
         axios.get(`${API}/performance`, config),
-        axios.get(`${API}/shift-swaps`, config)
+        axios.get(`${API}/shift-swaps`, config),
+        axios.get(`${API}/users`, config).catch(() => ({ data: [] })) // Fetch all users for swap dropdown
+      ]);
       ]);
       setActiveShift(activeShiftRes.data);
       setShifts(shiftsRes.data);
