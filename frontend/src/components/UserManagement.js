@@ -110,6 +110,10 @@ export default function UserManagement({ token, users, onUpdate }) {
         )}
       </div>
 
+      <div className="flex justify-center mt-6">
+        <UserCreation token={token} onUserCreated={onUpdate} />
+      </div>
+
       <Dialog open={resetDialog} onOpenChange={setResetDialog}>
         <DialogContent>
           <DialogHeader>
