@@ -25,6 +25,7 @@ const API = `${BACKEND_URL}/api`;
 export default function AdminDashboard({ user, token, onLogout }) {
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
+  const [allUsers, setAllUsers] = useState([]); // All users including admins
   const [shifts, setShifts] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [errors, setErrors] = useState([]);
