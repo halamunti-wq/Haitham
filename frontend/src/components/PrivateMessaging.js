@@ -97,28 +97,27 @@ export default function PrivateMessaging({ user, token, workers }) {
                   <SelectContent>
                     {workers.filter(w => w.id !== user.id).map((worker) => (
                       <SelectItem key={worker.id} value={worker.id}>{worker.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Message</Label>
-                  <Textarea
-                    placeholder="Type your message..."
-                    value={messageData.content}
-                    onChange={(e) => setMessageData({ ...messageData, content: e.target.value })}
-                    required
-                    rows={5}
-                    data-testid="private-message-content"
-                  />
-                </div>
-                <Button type="submit" className="w-full" disabled={loading} data-testid="submit-private-message-btn">
-                  Send Message
-                </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Message</Label>
+                <Textarea
+                  placeholder="Type your message..."
+                  value={messageData.content}
+                  onChange={(e) => setMessageData({ ...messageData, content: e.target.value })}
+                  required
+                  rows={5}
+                  data-testid="private-message-content"
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading} data-testid="submit-private-message-btn">
+                Send Message
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <div>
