@@ -325,6 +325,32 @@ async def update_preferences(prefs: UserPreferences, current_user: User = Depend
     )
     return {"message": "Preferences updated"}
 
+@api_router.put("/users/change-password")
+async def change_password(password_data: PasswordChange, current_user: User = Depends(get_current_user)):
+    # Get user with password
+    user = await db.users.find_one({"id": current_user.id}, {"_id": 0})
+    if not user or not verify_password(password_data.old_password, user['password_hash']):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    
+    new_hash = get_password_hash(password_data.new_password)
+    await db.users.update_one(
+        {"id": current_user.id},
+        {"$set": {"password_hash": new_hash}}
+    )
+    return {"message": "Password changed successfully"}
+
+@api_router.put("/users/{user_id}/photo")
+async def update_photo(user_id: str, photo_url: str, current_user: User = Depends(get_current_user)):
+    # Users can only update their own photo, or admin can update any
+    if current_user.role != "admin" and current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"photo_url": photo_url}}
+    )
+    return {"message": "Photo updated"}
+
 @api_router.get("/users", response_model=List[User])
 async def get_all_users(current_admin: User = Depends(get_current_admin)):
     users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
@@ -332,6 +358,20 @@ async def get_all_users(current_admin: User = Depends(get_current_admin)):
         if isinstance(user.get('created_at'), str):
             user['created_at'] = datetime.fromisoformat(user['created_at'])
     return users
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str, current_admin: User = Depends(get_current_admin)):
+    await db.users.delete_one({"id": user_id})
+    return {"message": "User deleted"}
+
+@api_router.put("/users/{user_id}/reset-password")
+async def admin_reset_password(user_id: str, password_data: AdminPasswordReset, current_admin: User = Depends(get_current_admin)):
+    new_hash = get_password_hash(password_data.new_password)
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"password_hash": new_hash}}
+    )
+    return {"message": "Password reset successfully"}
 
 # Shift routes
 @api_router.post("/shifts/clock-in", response_model=ShiftRecord)
