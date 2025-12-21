@@ -64,10 +64,23 @@ export default function ProfilePage({ user, token, onLogout }) {
     e.preventDefault();
     setLoading(true);
     try {
-      await axios.put(`${API}/users/${user.id}/photo?photo_url=${encodeURIComponent(photoUrl)}`, {}, config);
+      let finalPhotoUrl = photoUrl;
+      
+      // If uploading a file, convert to base64
+      if (uploadMethod === "file" && photoFile) {
+        const reader = new FileReader();
+        finalPhotoUrl = await new Promise((resolve, reject) => {
+          reader.onload = (e) => resolve(e.target.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(photoFile);
+        });
+      }
+      
+      await axios.put(`${API}/users/${user.id}/photo?photo_url=${encodeURIComponent(finalPhotoUrl)}`, {}, config);
       toast.success("Photo updated!");
       setPhotoDialog(false);
       setPhotoUrl("");
+      setPhotoFile(null);
       window.location.reload();
     } catch (error) {
       toast.error("Failed to update photo");
