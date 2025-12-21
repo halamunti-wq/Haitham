@@ -161,8 +161,8 @@ class Performance(BaseModel):
     user_id: str
     user_name: str
     error_count: int
-    achievement_count: int
-    total_points: float
+    achievement_count: int = 0  # Default to 0
+    total_points: float = 100.0  # Default to 100
     grade: str  # A, B, C, D, F
     attendance_rate: float
     calculated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
