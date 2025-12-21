@@ -233,8 +233,16 @@ export default function WorkerDashboard({ user, token, onLogout }) {
                 </div>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
+                    <span className="text-muted-foreground">Total Points:</span>
+                    <span className="font-semibold">{performance.total_points?.toFixed(0) || 0}</span>
+                  </div>
+                  <div className="flex justify-between">
                     <span className="text-muted-foreground">Errors:</span>
                     <span className="font-semibold">{performance.error_count}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Achievements:</span>
+                    <span className="font-semibold">{performance.achievement_count || 0}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Attendance:</span>
