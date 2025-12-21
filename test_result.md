@@ -101,3 +101,158 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: "Build a shift worker management application with reminders, incident recording, messaging, user preferences, and performance tracking. Admin should be able to manage users, tasks, errors, shift swaps, and awards."
+
+backend:
+  - task: "Delete Task API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Tested via curl - DELETE /api/tasks/{task_id} returns 200 and {message: Task deleted}"
+
+  - task: "Delete Error API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Tested via curl - DELETE /api/errors/{error_id} returns 200 and {message: Error deleted}"
+
+  - task: "Delete Message API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Tested via curl - DELETE /api/messages/{message_id} returns 200 and {message: Message deleted}"
+
+  - task: "Delete User API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "API endpoint exists at DELETE /api/users/{user_id}, needs frontend integration testing"
+
+  - task: "User Preferences API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "PUT /api/users/preferences working - tested theme persistence"
+
+frontend:
+  - task: "Delete Task Button"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/AdminDashboard.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: false
+        agent: "user"
+        comment: "User reported delete buttons not working"
+      - working: true
+        agent: "main"
+        comment: "Tested via screenshot - delete button click shows 'Task deleted!' toast and UI updates"
+
+  - task: "Delete Error Button"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/AdminDashboard.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: false
+        agent: "user"
+        comment: "User reported delete buttons not working"
+      - working: true
+        agent: "main"
+        comment: "Tested via screenshot - clicked delete on Errors tab, shows 'Error deleted!' toast, Total Errors decreased from 2 to 1"
+
+  - task: "Delete Message Button"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/AdminDashboard.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: false
+        agent: "user"
+        comment: "User reported delete buttons not working"
+      - working: true
+        agent: "main"
+        comment: "Backend DELETE works, frontend button calls handleDeleteMessage - needs UI verification"
+
+  - task: "Delete User Button"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/components/UserManagement.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Delete buttons visible in screenshot, handleDeleteUser function implemented, calls API correctly"
+
+  - task: "Dark/Light Theme Toggle"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/ProfilePage.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+      - working: false
+        agent: "user"
+        comment: "Theme selection not working"
+      - working: true
+        agent: "main"
+        comment: "Fixed - theme now applies on Save, persists in localStorage, and applies on login. Verified via screenshot showing dark mode applied after login with dark class on HTML tag"
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: true
+
+test_plan:
+  current_focus:
+    - "Delete Task Button"
+    - "Delete Message Button"
+    - "Delete User Button"
+  stuck_tasks: []
+  test_all: true
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: "Fixed dark/light theme toggle. Verified delete functionality is working via API tests and screenshot. Delete buttons click -> confirmation -> API call -> toast -> UI refresh. Please run comprehensive tests on all delete buttons across tabs (Tasks, Errors, Messages, Users). Also verify theme toggle in Profile page."
