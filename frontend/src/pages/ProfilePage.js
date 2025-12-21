@@ -47,11 +47,18 @@ export default function ProfilePage({ user, token, onLogout }) {
       await axios.put(`${API}/users/preferences`, preferences, config);
       toast.success("Preferences saved!");
       
-      // Apply theme
+      // Apply theme immediately
       if (preferences.theme === "dark") {
         document.documentElement.classList.add("dark");
       } else {
         document.documentElement.classList.remove("dark");
+      }
+      
+      // Update user in localStorage so theme persists on reload
+      const savedUser = localStorage.getItem('user');
+      if (savedUser) {
+        const updatedUser = { ...JSON.parse(savedUser), preferences };
+        localStorage.setItem('user', JSON.stringify(updatedUser));
       }
     } catch (error) {
       toast.error("Failed to save preferences");
