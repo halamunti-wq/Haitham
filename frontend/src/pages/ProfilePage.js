@@ -22,6 +22,8 @@ export default function ProfilePage({ user, token, onLogout }) {
   const [loading, setLoading] = useState(false);
   const [photoDialog, setPhotoDialog] = useState(false);
   const [photoUrl, setPhotoUrl] = useState("");
+  const [uploadMethod, setUploadMethod] = useState("url"); // "url" or "file"
+  const [photoFile, setPhotoFile] = useState(null);
   const [passwordDialog, setPasswordDialog] = useState(false);
   const [passwordData, setPasswordData] = useState({
     old_password: "",
