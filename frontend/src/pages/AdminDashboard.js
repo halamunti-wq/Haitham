@@ -591,7 +591,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
                     <Button 
                       size="sm" 
                       variant="destructive" 
-                      onClick={() => handleDeleteMessage(message.id)}
+                      onClick={() => openDeleteMessageDialog(message)}
                       data-testid={`delete-message-${message.id}`}
                     >
                       <Trash2 className="w-4 h-4 mr-2" />
