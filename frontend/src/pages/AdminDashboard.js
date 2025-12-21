@@ -549,8 +549,16 @@ export default function AdminDashboard({ user, token, onLogout }) {
                         <span className="font-semibold">{perf.grade}</span>
                       </div>
                       <div className="flex justify-between">
+                        <span className="text-muted-foreground">Total Points:</span>
+                        <span className="font-semibold">{perf.total_points?.toFixed(0) || 0}</span>
+                      </div>
+                      <div className="flex justify-between">
                         <span className="text-muted-foreground">Errors:</span>
                         <span className="font-semibold">{perf.error_count}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Achievements:</span>
+                        <span className="font-semibold">{perf.achievement_count || 0}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Attendance:</span>
