@@ -69,125 +69,51 @@ export default function LoginPage({ onLogin }) {
           </div>
 
           <div className="w-full">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Login</CardTitle>
-                  <CardDescription>Enter your credentials to access your account</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handleLogin} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="login-email">
-                        <Mail className="inline w-4 h-4 mr-2" />
-                        Email
-                      </Label>
-                      <Input
-                        id="login-email"
-                        type="email"
-                        placeholder="you@example.com"
-                        value={loginData.email}
-                        onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
-                        required
-                        data-testid="login-email-input"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="login-password">
-                        <Lock className="inline w-4 h-4 mr-2" />
-                        Password
-                      </Label>
-                      <Input
-                        id="login-password"
-                        type="password"
-                        placeholder="••••••••"
-                        value={loginData.password}
-                        onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
-                        required
-                        data-testid="login-password-input"
-                      />
-                    </div>
-                    <Button type="submit" className="w-full" disabled={loading} data-testid="login-submit-btn">
-                      {loading ? "Logging in..." : "Login"}
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="register">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Create Account</CardTitle>
-                  <CardDescription>Register as a new user</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handleRegister} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="register-name">
-                        <User className="inline w-4 h-4 mr-2" />
-                        Full Name
-                      </Label>
-                      <Input
-                        id="register-name"
-                        type="text"
-                        placeholder="John Doe"
-                        value={registerData.name}
-                        onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
-                        required
-                        data-testid="register-name-input"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="register-email">
-                        <Mail className="inline w-4 h-4 mr-2" />
-                        Email
-                      </Label>
-                      <Input
-                        id="register-email"
-                        type="email"
-                        placeholder="you@example.com"
-                        value={registerData.email}
-                        onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
-                        required
-                        data-testid="register-email-input"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="register-password">
-                        <Lock className="inline w-4 h-4 mr-2" />
-                        Password
-                      </Label>
-                      <Input
-                        id="register-password"
-                        type="password"
-                        placeholder="••••••••"
-                        value={registerData.password}
-                        onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                        required
-                        data-testid="register-password-input"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="register-role">Role</Label>
-                      <select
-                        id="register-role"
-                        className="w-full h-11 px-3 rounded-md border border-input bg-background"
-                        value={registerData.role}
-                        onChange={(e) => setRegisterData({ ...registerData, role: e.target.value })}
-                        data-testid="register-role-select"
-                      >
-                        <option value="worker">Worker</option>
-                        <option value="admin">Admin</option>
-                      </select>
-                    </div>
-                    <Button type="submit" className="w-full" disabled={loading} data-testid="register-submit-btn">
-                      {loading ? "Creating account..." : "Create Account"}
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
+          <div className="w-full">
+            <Card>
+              <CardHeader>
+                <CardTitle>Login</CardTitle>
+                <CardDescription>Enter your credentials to access your account</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="login-email">
+                      <Mail className="inline w-4 h-4 mr-2" />
+                      Email
+                    </Label>
+                    <Input
+                      id="login-email"
+                      type="email"
+                      placeholder="you@example.com"
+                      value={loginData.email}
+                      onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
+                      required
+                      data-testid="login-email-input"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="login-password">
+                      <Lock className="inline w-4 h-4 mr-2" />
+                      Password
+                    </Label>
+                    <Input
+                      id="login-password"
+                      type="password"
+                      placeholder="••••••••"
+                      value={loginData.password}
+                      onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
+                      required
+                      data-testid="login-password-input"
+                    />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={loading} data-testid="login-submit-btn">
+                    {loading ? "Logging in..." : "Login"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     </div>
