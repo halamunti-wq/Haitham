@@ -158,19 +158,45 @@ export default function ProfilePage({ user, token, onLogout }) {
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>Upload Profile Photo</DialogTitle>
-                      <DialogDescription>Enter the URL of your profile photo</DialogDescription>
+                      <DialogDescription>Choose a photo from your computer or enter a URL</DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handlePhotoUpload} className="space-y-4">
                       <div className="space-y-2">
-                        <Label>Photo URL</Label>
-                        <Input
-                          placeholder="https://example.com/photo.jpg"
-                          value={photoUrl}
-                          onChange={(e) => setPhotoUrl(e.target.value)}
-                          required
-                          data-testid="photo-url-input"
-                        />
+                        <Label>Upload Method</Label>
+                        <select
+                          className="w-full h-10 px-3 rounded-md border border-input bg-background"
+                          value={uploadMethod}
+                          onChange={(e) => setUploadMethod(e.target.value)}
+                        >
+                          <option value="file">Upload from Computer</option>
+                          <option value="url">Enter URL</option>
+                        </select>
                       </div>
+                      
+                      {uploadMethod === "file" ? (
+                        <div className="space-y-2">
+                          <Label>Select Photo</Label>
+                          <Input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => setPhotoFile(e.target.files[0])}
+                            required
+                            data-testid="photo-file-input"
+                          />
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <Label>Photo URL</Label>
+                          <Input
+                            placeholder="https://example.com/photo.jpg"
+                            value={photoUrl}
+                            onChange={(e) => setPhotoUrl(e.target.value)}
+                            required
+                            data-testid="photo-url-input"
+                          />
+                        </div>
+                      )}
+                      
                       <Button type="submit" className="w-full" disabled={loading} data-testid="submit-photo-btn">
                         Upload Photo
                       </Button>
