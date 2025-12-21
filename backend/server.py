@@ -777,15 +777,15 @@ async def get_all_performance(current_user: User = Depends(get_current_user)):
 
 @api_router.get("/performance/employee-of-month")
 async def get_employee_of_month(current_user: User = Depends(get_current_user)):
-    # Get all performances and find the best one
-    perfs = await db.performance.find({}, {"_id": 0}).to_list(1000)
+    # Get current month performances
+    current_month = datetime.now(timezone.utc).strftime('%Y-%m')
+    perfs = await db.performance.find({"month": current_month, "is_annual": False}, {"_id": 0}).to_list(1000)
     
     if not perfs:
         return None
     
-    # Sort by grade (A best) and then by error count (lower better)
-    grade_order = {"A": 0, "B": 1, "C": 2, "D": 3, "F": 4}
-    sorted_perfs = sorted(perfs, key=lambda x: (grade_order.get(x['grade'], 5), x['error_count']))
+    # Sort by total_points (highest first)
+    sorted_perfs = sorted(perfs, key=lambda x: x['total_points'], reverse=True)
     
     best = sorted_perfs[0]
     if isinstance(best.get('calculated_at'), str):
