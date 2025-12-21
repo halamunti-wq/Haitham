@@ -135,16 +135,22 @@ class ShiftSwap(BaseModel):
     requester_name: str
     target_id: str
     target_name: str
-    shift_date: datetime
+    shift_date: str  # Date only, e.g., "2025-12-25"
+    shift_type: str  # M, E, N
     reason: str
-    status: str = "pending"  # pending, approved, rejected
+    status: str = "pending_worker"  # pending_worker, approved_worker, rejected_worker, pending_admin, approved, rejected
+    target_approval: Optional[bool] = None
     admin_notes: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ShiftSwapRequest(BaseModel):
     target_id: str
-    shift_date: datetime
+    shift_date: str  # Date only
+    shift_type: str  # M, E, N
     reason: str
+
+class ShiftSwapWorkerApproval(BaseModel):
+    approved: bool  # True for approve, False for reject
 
 class ShiftSwapApproval(BaseModel):
     status: str  # approved or rejected
