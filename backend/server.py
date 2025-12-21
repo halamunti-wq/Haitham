@@ -57,12 +57,20 @@ class User(BaseModel):
     email: EmailStr
     name: str
     role: str
+    photo_url: Optional[str] = None
     preferences: dict = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class UserPreferences(BaseModel):
     notifications: bool = True
     theme: str = "light"
+
+class PasswordChange(BaseModel):
+    old_password: str
+    new_password: str
+
+class AdminPasswordReset(BaseModel):
+    new_password: str
 
 class ShiftRecord(BaseModel):
     model_config = ConfigDict(extra="ignore")
