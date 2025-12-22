@@ -245,6 +245,16 @@ export default function RoasterManagement({ user, token, workers }) {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
+  // Get files to display based on user role
+  // Workers: only see the latest file
+  // Admins: see all files
+  const displayFiles = user.role === "admin" 
+    ? roasterFiles 
+    : roasterFiles.length > 0 ? [roasterFiles[0]] : [];
+
+  // Get the latest file for workers
+  const latestFile = roasterFiles.length > 0 ? roasterFiles[0] : null;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
