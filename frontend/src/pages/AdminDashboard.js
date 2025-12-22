@@ -656,7 +656,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
           </TabsContent>
 
           <TabsContent value="private" className="space-y-4">
-            <PrivateMessaging user={user} token={token} workers={users} />
+            <PrivateMessaging user={user} token={token} workers={allUsers} />
           </TabsContent>
 
           <TabsContent value="roaster" className="space-y-4">
