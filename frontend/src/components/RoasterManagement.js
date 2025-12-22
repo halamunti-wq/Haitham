@@ -145,6 +145,37 @@ export default function RoasterManagement({ user, token, workers }) {
     }
   };
 
+  const handlePreviewFile = async (fileId) => {
+    try {
+      const file = roasterFiles.find(f => f.id === fileId);
+      if (file) {
+        setPreviewFilename(file.filename);
+      }
+      
+      const response = await axios.get(`${API}/roaster/files/${fileId}`, {
+        ...config,
+        responseType: 'blob'
+      });
+      
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      setPreviewUrl(url);
+      setPreviewDialogOpen(true);
+    } catch (error) {
+      console.error("Preview error:", error);
+      toast.error("Failed to load preview");
+    }
+  };
+
+  const closePreview = () => {
+    setPreviewDialogOpen(false);
+    if (previewUrl) {
+      window.URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(null);
+    }
+    setPreviewFilename("");
+  };
+
   const openDeleteFileDialog = (file) => {
     setFileToDelete(file);
     setDeleteFileDialogOpen(true);
