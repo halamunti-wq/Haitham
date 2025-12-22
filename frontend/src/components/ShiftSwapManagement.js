@@ -131,7 +131,7 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
                     <SelectContent>
                       {workers.filter(w => w.id !== user.id).map((worker) => (
                         <SelectItem key={worker.id} value={worker.id}>
-                          {worker.name} ({worker.id.slice(0, 8)})
+                          {worker.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
