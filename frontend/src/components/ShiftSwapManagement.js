@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "./ui/dialog";
 import { Badge } from "./ui/badge";
-import { Calendar, CheckCircle, XCircle, Clock, ClipboardList } from "lucide-react";
+import { Calendar, CheckCircle, XCircle, Clock, ClipboardList, Trash2, Edit, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -22,6 +23,18 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
     shift_date: "",
     shift_type: "M",
     reason: ""
+  });
+
+  // Edit and Delete dialogs
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [selectedSwap, setSelectedSwap] = useState(null);
+  const [editData, setEditData] = useState({
+    shift_date: "",
+    shift_type: "",
+    reason: "",
+    status: "",
+    admin_notes: ""
   });
 
   const config = {
