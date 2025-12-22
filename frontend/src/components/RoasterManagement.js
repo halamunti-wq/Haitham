@@ -1,13 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "./ui/dialog";
 import { Badge } from "./ui/badge";
-import { Calendar, Download, Edit, Trash2 } from "lucide-react";
+import { Calendar, Download, Edit, Trash2, Upload, FileText, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -15,8 +15,12 @@ const API = `${BACKEND_URL}/api`;
 
 export default function RoasterManagement({ user, token, workers }) {
   const [shifts, setShifts] = useState([]);
+  const [roasterFiles, setRoasterFiles] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteFileDialogOpen, setDeleteFileDialogOpen] = useState(false);
+  const [fileToDelete, setFileToDelete] = useState(null);
   const [editingShift, setEditingShift] = useState(null);
   const [shiftData, setShiftData] = useState({
     user_id: "",
@@ -26,6 +30,7 @@ export default function RoasterManagement({ user, token, workers }) {
     shift_type: "morning",
     notes: ""
   });
+  const fileInputRef = useRef(null);
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
@@ -33,6 +38,7 @@ export default function RoasterManagement({ user, token, workers }) {
 
   useEffect(() => {
     fetchShifts();
+    fetchRoasterFiles();
   }, []);
 
   const fetchShifts = async () => {
@@ -41,6 +47,88 @@ export default function RoasterManagement({ user, token, workers }) {
       setShifts(response.data);
     } catch (error) {
       console.error("Error fetching roaster:", error);
+    }
+  };
+
+  const fetchRoasterFiles = async () => {
+    try {
+      const response = await axios.get(`${API}/roaster/files`, config);
+      setRoasterFiles(response.data);
+    } catch (error) {
+      console.error("Error fetching roaster files:", error);
+    }
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      toast.error("Only PDF files are allowed");
+      return;
+    }
+
+    setUploading(true);
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      await axios.post(`${API}/roaster/upload-pdf`, formData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      toast.success("PDF uploaded successfully!");
+      fetchRoasterFiles();
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to upload PDF");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDownloadFile = async (fileId, filename) => {
+    try {
+      const response = await axios.get(`${API}/roaster/files/${fileId}`, {
+        ...config,
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success("File downloaded!");
+    } catch (error) {
+      toast.error("Failed to download file");
+    }
+  };
+
+  const openDeleteFileDialog = (file) => {
+    setFileToDelete(file);
+    setDeleteFileDialogOpen(true);
+  };
+
+  const handleDeleteFile = async () => {
+    if (!fileToDelete) return;
+    setLoading(true);
+    try {
+      await axios.delete(`${API}/roaster/files/${fileToDelete.id}`, config);
+      toast.success("File deleted!");
+      setDeleteFileDialogOpen(false);
+      setFileToDelete(null);
+      fetchRoasterFiles();
+    } catch (error) {
+      toast.error("Failed to delete file");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -118,6 +206,12 @@ export default function RoasterManagement({ user, token, workers }) {
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString();
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
   return (
