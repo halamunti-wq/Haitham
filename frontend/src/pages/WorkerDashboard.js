@@ -31,6 +31,7 @@ export default function WorkerDashboard({ user, token, onLogout }) {
   const [performance, setPerformance] = useState(null);
   const [shiftSwaps, setShiftSwaps] = useState([]);
   const [workers, setWorkers] = useState([]);
+  const [allUsers, setAllUsers] = useState([]); // All users for private messaging
   const [loading, setLoading] = useState(false);
   const [swapDialog, setSwapDialog] = useState(false);
   const [swapData, setSwapData] = useState({ target_id: "", shift_date: "", reason: "" });
@@ -45,7 +46,7 @@ export default function WorkerDashboard({ user, token, onLogout }) {
 
   const fetchData = async () => {
     try {
-      const [activeShiftRes, shiftsRes, tasksRes, messagesRes, errorsRes, performanceRes, swapsRes, usersRes] = await Promise.all([
+      const [activeShiftRes, shiftsRes, tasksRes, messagesRes, errorsRes, performanceRes, swapsRes, workersRes, allUsersRes] = await Promise.all([
         axios.get(`${API}/shifts/active`, config),
         axios.get(`${API}/shifts/my-shifts`, config),
         axios.get(`${API}/tasks/my-tasks`, config),
@@ -53,7 +54,8 @@ export default function WorkerDashboard({ user, token, onLogout }) {
         axios.get(`${API}/errors/user/${user.id}`, config),
         axios.get(`${API}/performance`, config),
         axios.get(`${API}/shift-swaps`, config),
-        axios.get(`${API}/users/workers`, config).catch(() => ({ data: [] })) // Fetch all workers for swap dropdown
+        axios.get(`${API}/users/workers`, config).catch(() => ({ data: [] })), // Workers for swap dropdown
+        axios.get(`${API}/users/all`, config).catch(() => ({ data: [] })) // All users for messaging
       ]);
       setActiveShift(activeShiftRes.data);
       setShifts(shiftsRes.data);
@@ -62,7 +64,8 @@ export default function WorkerDashboard({ user, token, onLogout }) {
       setErrors(errorsRes.data);
       setPerformance(performanceRes.data[0] || null);
       setShiftSwaps(swapsRes.data);
-      setWorkers(usersRes.data || []);
+      setWorkers(workersRes.data || []);
+      setAllUsers(allUsersRes.data || []);
     } catch (error) {
       console.error("Error fetching data:", error);
     }
