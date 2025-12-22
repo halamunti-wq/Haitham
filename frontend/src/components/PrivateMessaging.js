@@ -136,7 +136,7 @@ export default function PrivateMessaging({ user, token, workers }) {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Mail className="w-5 h-5 text-primary" />
-                      <CardTitle className="text-lg">From {message.from_admin_name}</CardTitle>
+                      <CardTitle className="text-lg">From {message.from_user_name}</CardTitle>
                     </div>
                     {!message.read && <Badge>New</Badge>}
                   </div>
