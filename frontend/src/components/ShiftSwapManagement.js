@@ -435,12 +435,13 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
                 <th className="text-left p-3 font-semibold">Shift</th>
                 <th className="text-left p-3 font-semibold">Status</th>
                 <th className="text-left p-3 font-semibold">Reason</th>
+                {user.role === "admin" && <th className="text-left p-3 font-semibold">Actions</th>}
               </tr>
             </thead>
             <tbody>
               {shiftSwaps.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="p-8 text-center text-muted-foreground">
+                  <td colSpan={user.role === "admin" ? 7 : 6} className="p-8 text-center text-muted-foreground">
                     No swap requests found
                   </td>
                 </tr>
@@ -455,6 +456,28 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
                       <Badge className={getStatusColor(swap.status)}>{formatStatus(swap.status)}</Badge>
                     </td>
                     <td className="p-3 max-w-xs truncate">{swap.reason}</td>
+                    {user.role === "admin" && (
+                      <td className="p-3">
+                        <div className="flex gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => openEditDialog(swap)}
+                            data-testid={`edit-swap-${swap.id}`}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="destructive"
+                            onClick={() => openDeleteDialog(swap)}
+                            data-testid={`delete-swap-${swap.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -462,6 +485,108 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
           </table>
         </div>
       </div>
+
+      {/* Edit Swap Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Edit className="w-5 h-5" />
+              Edit Swap Request
+            </DialogTitle>
+            <DialogDescription>
+              Edit the swap request for {selectedSwap?.requester_name} → {selectedSwap?.target_name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Shift Date</Label>
+              <Input
+                type="date"
+                value={editData.shift_date}
+                onChange={(e) => setEditData({ ...editData, shift_date: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Shift Type</Label>
+              <Select value={editData.shift_type} onValueChange={(value) => setEditData({ ...editData, shift_type: value })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="M">Morning</SelectItem>
+                  <SelectItem value="E">Evening</SelectItem>
+                  <SelectItem value="N">Night</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Status</Label>
+              <Select value={editData.status} onValueChange={(value) => setEditData({ ...editData, status: value })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending_worker">Pending Worker</SelectItem>
+                  <SelectItem value="approved_worker">Approved by Worker</SelectItem>
+                  <SelectItem value="rejected_worker">Rejected by Worker</SelectItem>
+                  <SelectItem value="pending_admin">Pending Admin</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Reason</Label>
+              <Textarea
+                value={editData.reason}
+                onChange={(e) => setEditData({ ...editData, reason: e.target.value })}
+                rows={2}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Admin Notes</Label>
+              <Textarea
+                value={editData.admin_notes}
+                onChange={(e) => setEditData({ ...editData, admin_notes: e.target.value })}
+                rows={2}
+                placeholder="Add admin notes..."
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)} disabled={loading}>
+              Cancel
+            </Button>
+            <Button onClick={handleEditSwap} disabled={loading}>
+              {loading ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Swap Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="w-5 h-5" />
+              Delete Swap Request
+            </DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete the swap request from <strong>{selectedSwap?.requester_name}</strong> to <strong>{selectedSwap?.target_name}</strong>? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)} disabled={loading}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteSwap} disabled={loading} data-testid="confirm-delete-swap-btn">
+              {loading ? "Deleting..." : "Delete Swap"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
