@@ -177,8 +177,8 @@ class Performance(BaseModel):
 class PrivateMessage(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    from_admin_id: str
-    from_admin_name: str
+    from_user_id: str  # Changed from from_admin_id to allow any user
+    from_user_name: str  # Changed from from_admin_name
     to_user_id: str
     to_user_name: str
     content: str
