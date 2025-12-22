@@ -1188,6 +1188,77 @@ async def generate_roaster_pdf(current_admin: User = Depends(get_current_admin))
         headers={"Content-Disposition": "attachment; filename=roaster.pdf"}
     )
 
+# Roaster PDF file upload (Admin only)
+@api_router.post("/roaster/upload-pdf")
+async def upload_roaster_pdf(file: UploadFile = File(...), current_admin: User = Depends(get_current_admin)):
+    if not file.filename.lower().endswith('.pdf'):
+        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+    
+    # Save file with unique name
+    file_id = str(uuid.uuid4())
+    filename = f"roaster_{file_id}.pdf"
+    file_path = UPLOAD_DIR / filename
+    
+    try:
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to save file: {str(e)}")
+    
+    # Store file info in database
+    doc = {
+        "id": file_id,
+        "filename": file.filename,
+        "stored_filename": filename,
+        "uploaded_by": current_admin.id,
+        "uploaded_by_name": current_admin.name,
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "file_size": os.path.getsize(file_path)
+    }
+    await db.roaster_files.insert_one(doc)
+    
+    return {"message": "File uploaded successfully", "file_id": file_id, "filename": file.filename}
+
+# Get list of uploaded roaster PDFs (All users)
+@api_router.get("/roaster/files")
+async def get_roaster_files(current_user: User = Depends(get_current_user)):
+    files = await db.roaster_files.find({}, {"_id": 0}).sort("uploaded_at", -1).to_list(100)
+    return files
+
+# Download uploaded roaster PDF (All users)
+@api_router.get("/roaster/files/{file_id}")
+async def download_roaster_file(file_id: str, current_user: User = Depends(get_current_user)):
+    file_doc = await db.roaster_files.find_one({"id": file_id}, {"_id": 0})
+    if not file_doc:
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    file_path = UPLOAD_DIR / file_doc["stored_filename"]
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File not found on server")
+    
+    return FileResponse(
+        path=str(file_path),
+        filename=file_doc["filename"],
+        media_type="application/pdf"
+    )
+
+# Delete uploaded roaster PDF (Admin only)
+@api_router.delete("/roaster/files/{file_id}")
+async def delete_roaster_file(file_id: str, current_admin: User = Depends(get_current_admin)):
+    file_doc = await db.roaster_files.find_one({"id": file_id}, {"_id": 0})
+    if not file_doc:
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    # Delete file from disk
+    file_path = UPLOAD_DIR / file_doc["stored_filename"]
+    if file_path.exists():
+        os.remove(file_path)
+    
+    # Delete from database
+    await db.roaster_files.delete_one({"id": file_id})
+    
+    return {"message": "File deleted successfully"}
+
 # Admin user creation route
 @api_router.post("/admin/users", response_model=User)
 async def admin_create_user(user_data: AdminUserCreate, current_admin: User = Depends(get_current_admin)):
