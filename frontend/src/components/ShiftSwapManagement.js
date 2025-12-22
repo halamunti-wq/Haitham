@@ -93,6 +93,61 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
     }
   };
 
+  // Open edit dialog
+  const openEditDialog = (swap) => {
+    setSelectedSwap(swap);
+    setEditData({
+      shift_date: swap.shift_date || "",
+      shift_type: swap.shift_type || "M",
+      reason: swap.reason || "",
+      status: swap.status || "",
+      admin_notes: swap.admin_notes || ""
+    });
+    setEditDialogOpen(true);
+  };
+
+  // Open delete dialog
+  const openDeleteDialog = (swap) => {
+    setSelectedSwap(swap);
+    setDeleteDialogOpen(true);
+  };
+
+  // Handle edit submit
+  const handleEditSwap = async () => {
+    if (!selectedSwap) return;
+    setLoading(true);
+    try {
+      await axios.put(`${API}/shift-swaps/${selectedSwap.id}`, editData, config);
+      toast.success("Swap updated successfully!");
+      setEditDialogOpen(false);
+      setSelectedSwap(null);
+      fetchSwaps();
+      if (onUpdate) onUpdate();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to update swap");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle delete
+  const handleDeleteSwap = async () => {
+    if (!selectedSwap) return;
+    setLoading(true);
+    try {
+      await axios.delete(`${API}/shift-swaps/${selectedSwap.id}`, config);
+      toast.success("Swap deleted successfully!");
+      setDeleteDialogOpen(false);
+      setSelectedSwap(null);
+      fetchSwaps();
+      if (onUpdate) onUpdate();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to delete swap");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const getShiftTypeName = (type) => {
     const types = { M: "Morning", E: "Evening", N: "Night" };
     return types[type] || type;
