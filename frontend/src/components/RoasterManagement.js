@@ -215,16 +215,30 @@ export default function RoasterManagement({ user, token, workers }) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex items-center justify-between flex-wrap gap-4">
         <h2 className="text-2xl font-bold tracking-tight">Work Roaster</h2>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           {user.role === "admin" && (
             <>
               <Button onClick={handleDownloadPDF} variant="outline" data-testid="download-roaster-btn">
                 <Download className="w-4 h-4 mr-2" />
-                Download PDF
+                Generate PDF
               </Button>
+              <label>
+                <input
+                  type="file"
+                  accept=".pdf"
+                  onChange={handleFileUpload}
+                  ref={fileInputRef}
+                  className="hidden"
+                  data-testid="upload-pdf-input"
+                />
+                <Button variant="outline" disabled={uploading} onClick={() => fileInputRef.current?.click()} data-testid="upload-pdf-btn">
+                  <Upload className="w-4 h-4 mr-2" />
+                  {uploading ? "Uploading..." : "Upload PDF"}
+                </Button>
+              </label>
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>
                   <Button onClick={() => { setEditingShift(null); setShiftData({ user_id: "", shift_date: "", start_time: "09:00", end_time: "17:00", shift_type: "morning", notes: "" }); }} data-testid="add-roaster-shift-btn">
@@ -316,47 +330,129 @@ export default function RoasterManagement({ user, token, workers }) {
         </div>
       </div>
 
-      <div className="grid gap-4">
-        {shifts.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center text-muted-foreground">
-              No shifts scheduled
-            </CardContent>
-          </Card>
-        ) : (
-          shifts.map((shift) => (
-            <Card key={shift.id} data-testid={`roaster-shift-${shift.id}`}>
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <CardTitle>{shift.user_name}</CardTitle>
-                    <CardDescription>{formatDate(shift.shift_date)}</CardDescription>
-                  </div>
-                  <Badge>{shift.shift_type}</Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <p className="text-sm"><strong>Time:</strong> {shift.start_time} - {shift.end_time}</p>
-                  {shift.notes && <p className="text-sm text-muted-foreground">{shift.notes}</p>}
-                  {user.role === "admin" && (
-                    <div className="flex gap-2 mt-4">
-                      <Button size="sm" variant="outline" onClick={() => handleEdit(shift)} data-testid={`edit-roaster-${shift.id}`}>
-                        <Edit className="w-4 h-4 mr-2" />
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="destructive" onClick={() => handleDelete(shift.id)} data-testid={`delete-roaster-${shift.id}`}>
-                        <Trash2 className="w-4 h-4 mr-2" />
-                        Delete
-                      </Button>
+      {/* Uploaded PDF Files Section */}
+      {roasterFiles.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="w-5 h-5" />
+              Roaster Documents
+            </CardTitle>
+            <CardDescription>PDF files uploaded by admin</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {roasterFiles.map((file) => (
+                <div 
+                  key={file.id} 
+                  className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                  data-testid={`roaster-file-${file.id}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <FileText className="w-8 h-8 text-red-500" />
+                    <div>
+                      <p className="font-medium">{file.filename}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Uploaded by {file.uploaded_by_name} • {formatFileSize(file.file_size)} • {new Date(file.uploaded_at).toLocaleDateString()}
+                      </p>
                     </div>
-                  )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => handleDownloadFile(file.id, file.filename)}
+                      data-testid={`download-file-${file.id}`}
+                    >
+                      <Download className="w-4 h-4 mr-2" />
+                      Download
+                    </Button>
+                    {user.role === "admin" && (
+                      <Button 
+                        size="sm" 
+                        variant="destructive"
+                        onClick={() => openDeleteFileDialog(file)}
+                        data-testid={`delete-file-${file.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Shifts Section */}
+      <div>
+        <h3 className="text-xl font-semibold mb-4">Scheduled Shifts</h3>
+        <div className="grid gap-4">
+          {shifts.length === 0 ? (
+            <Card>
+              <CardContent className="p-8 text-center text-muted-foreground">
+                No shifts scheduled
               </CardContent>
             </Card>
-          ))
-        )}
+          ) : (
+            shifts.map((shift) => (
+              <Card key={shift.id} data-testid={`roaster-shift-${shift.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle>{shift.user_name}</CardTitle>
+                      <CardDescription>{formatDate(shift.shift_date)}</CardDescription>
+                    </div>
+                    <Badge>{shift.shift_type}</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <p className="text-sm"><strong>Time:</strong> {shift.start_time} - {shift.end_time}</p>
+                    {shift.notes && <p className="text-sm text-muted-foreground">{shift.notes}</p>}
+                    {user.role === "admin" && (
+                      <div className="flex gap-2 mt-4">
+                        <Button size="sm" variant="outline" onClick={() => handleEdit(shift)} data-testid={`edit-roaster-${shift.id}`}>
+                          <Edit className="w-4 h-4 mr-2" />
+                          Edit
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => handleDelete(shift.id)} data-testid={`delete-roaster-${shift.id}`}>
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Delete
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
       </div>
+
+      {/* Delete File Confirmation Dialog */}
+      <Dialog open={deleteFileDialogOpen} onOpenChange={setDeleteFileDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="w-5 h-5" />
+              Delete File
+            </DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "<strong>{fileToDelete?.filename}</strong>"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setDeleteFileDialogOpen(false)} disabled={loading}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteFile} disabled={loading} data-testid="confirm-delete-file-btn">
+              {loading ? "Deleting..." : "Delete File"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
