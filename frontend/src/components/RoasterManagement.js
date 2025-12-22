@@ -93,20 +93,23 @@ export default function RoasterManagement({ user, token, workers }) {
 
   const handleDownloadFile = async (fileId, filename) => {
     try {
+      toast.info("Starting download...");
       const response = await axios.get(`${API}/roaster/files/${fileId}`, {
         ...config,
         responseType: 'blob'
       });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute('download', filename);
+      link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
-      link.remove();
+      document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      toast.success("File downloaded!");
+      toast.success(`Downloaded: ${filename}`);
     } catch (error) {
+      console.error("Download error:", error);
       toast.error("Failed to download file");
     }
   };
