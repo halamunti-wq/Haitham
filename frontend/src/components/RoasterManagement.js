@@ -372,18 +372,22 @@ export default function RoasterManagement({ user, token, workers }) {
       </div>
 
       {/* Uploaded PDF Files Section */}
-      {roasterFiles.length > 0 && (
+      {displayFiles.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5" />
-              Roaster Documents
+              {user.role === "admin" ? "All Roaster Documents" : "Latest Roaster Document"}
             </CardTitle>
-            <CardDescription>PDF files uploaded by admin</CardDescription>
+            <CardDescription>
+              {user.role === "admin" 
+                ? `${roasterFiles.length} PDF file(s) uploaded` 
+                : "View and download the latest roaster"}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {roasterFiles.map((file) => (
+              {displayFiles.map((file) => (
                 <div 
                   key={file.id} 
                   className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
@@ -399,6 +403,15 @@ export default function RoasterManagement({ user, token, workers }) {
                     </div>
                   </div>
                   <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => handlePreviewFile(file.id)}
+                      data-testid={`preview-file-${file.id}`}
+                    >
+                      <Eye className="w-4 h-4 mr-2" />
+                      Preview
+                    </Button>
                     <Button 
                       size="sm" 
                       variant="outline"
