@@ -95,40 +95,59 @@ export default function RoasterManagement({ user, token, workers }) {
     try {
       toast.info("Preparing download...");
       
-      // Get the file as blob
+      // Get the file as blob with proper authorization
       const response = await axios.get(`${API}/roaster/files/${fileId}`, {
-        ...config,
+        headers: { Authorization: `Bearer ${token}` },
         responseType: 'blob'
       });
       
+      // Create blob URL
       const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
+      const blobUrl = window.URL.createObjectURL(blob);
       
-      // Create a temporary link and trigger download
+      // Create and click download link
       const link = document.createElement('a');
-      link.href = url;
-      link.download = filename; // This forces download instead of opening
+      link.href = blobUrl;
+      link.download = filename;
+      link.style.display = 'none';
       document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
       
-      // Clean up
+      // Use setTimeout to ensure the link is in the DOM
       setTimeout(() => {
-        window.URL.revokeObjectURL(url);
-      }, 100);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(blobUrl);
+        toast.success(`Downloaded: ${filename}`);
+      }, 0);
       
-      toast.success(`Download started: ${filename}`);
     } catch (error) {
       console.error("Download error:", error);
-      toast.error("Failed to download file");
+      toast.error("Failed to download file. Please try again.");
     }
   };
 
   const handlePreviewFile = (fileId) => {
-    // Open PDF directly in new tab using the preview endpoint with token
-    const previewUrl = `${API}/roaster/preview/${fileId}?token=${token}`;
-    window.open(previewUrl, '_blank');
-    toast.success("Opening PDF in new tab...");
+    // Build preview URL with token for authentication
+    const previewUrl = `${API}/roaster/preview/${fileId}?token=${encodeURIComponent(token)}`;
+    
+    // Open in new tab - use noopener,noreferrer for security
+    const newWindow = window.open(previewUrl, '_blank', 'noopener,noreferrer');
+    
+    if (newWindow) {
+      toast.success("Opening PDF in new tab...");
+    } else {
+      // Popup was blocked, provide alternative
+      toast.error("Popup blocked! Please allow popups or use the download button.");
+      
+      // Fallback: create a clickable link
+      const link = document.createElement('a');
+      link.href = previewUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
   };
 
   const openDeleteFileDialog = (file) => {
