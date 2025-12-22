@@ -1242,6 +1242,35 @@ async def download_roaster_file(file_id: str, current_user: User = Depends(get_c
         media_type="application/pdf"
     )
 
+# Preview/Download roaster PDF with token in query param (for opening in new tab)
+@api_router.get("/roaster/preview/{file_id}")
+async def preview_roaster_file(file_id: str, token: str = None):
+    # Verify token
+    if not token:
+        raise HTTPException(status_code=401, detail="Token required")
+    
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("sub")
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Invalid token")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    file_doc = await db.roaster_files.find_one({"id": file_id}, {"_id": 0})
+    if not file_doc:
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    file_path = UPLOAD_DIR / file_doc["stored_filename"]
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File not found on server")
+    
+    return FileResponse(
+        path=str(file_path),
+        filename=file_doc["filename"],
+        media_type="application/pdf"
+    )
+
 # Delete uploaded roaster PDF (Admin only)
 @api_router.delete("/roaster/files/{file_id}")
 async def delete_roaster_file(file_id: str, current_admin: User = Depends(get_current_admin)):
