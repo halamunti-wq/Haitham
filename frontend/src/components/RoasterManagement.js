@@ -94,83 +94,41 @@ export default function RoasterManagement({ user, token, workers }) {
   const handleDownloadFile = async (fileId, filename) => {
     try {
       toast.info("Preparing download...");
+      
+      // Get the file as blob
       const response = await axios.get(`${API}/roaster/files/${fileId}`, {
         ...config,
         responseType: 'blob'
       });
       
       const blob = new Blob([response.data], { type: 'application/pdf' });
-      
-      // Try to use the File System Access API for "Save As" dialog
-      if (window.showSaveFilePicker) {
-        try {
-          const handle = await window.showSaveFilePicker({
-            suggestedName: filename,
-            types: [{
-              description: 'PDF Files',
-              accept: { 'application/pdf': ['.pdf'] }
-            }]
-          });
-          const writable = await handle.createWritable();
-          await writable.write(blob);
-          await writable.close();
-          toast.success(`Saved: ${filename}`);
-          return;
-        } catch (err) {
-          // User cancelled or API not fully supported, fall back to regular download
-          if (err.name === 'AbortError') {
-            toast.info("Download cancelled");
-            return;
-          }
-        }
-      }
-      
-      // Fallback for browsers without File System Access API
       const url = window.URL.createObjectURL(blob);
+      
+      // Create a temporary link and trigger download
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', filename);
-      link.style.display = 'none';
+      link.download = filename; // This forces download instead of opening
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-      toast.success(`Downloaded: ${filename}`);
+      
+      // Clean up
+      setTimeout(() => {
+        window.URL.revokeObjectURL(url);
+      }, 100);
+      
+      toast.success(`Download started: ${filename}`);
     } catch (error) {
       console.error("Download error:", error);
       toast.error("Failed to download file");
     }
   };
 
-  const handlePreviewFile = async (fileId) => {
-    try {
-      const file = roasterFiles.find(f => f.id === fileId);
-      if (file) {
-        setPreviewFilename(file.filename);
-      }
-      
-      // Open PDF in new tab for preview (avoids Chrome blocking issues)
-      const response = await axios.get(`${API}/roaster/files/${fileId}`, {
-        ...config,
-        responseType: 'blob'
-      });
-      
-      const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      
-      // Open in new tab
-      window.open(url, '_blank');
-      
-      // Clean up after a delay
-      setTimeout(() => {
-        window.URL.revokeObjectURL(url);
-      }, 1000);
-      
-      toast.success(`Opened: ${file?.filename || 'PDF'}`);
-    } catch (error) {
-      console.error("Preview error:", error);
-      toast.error("Failed to load preview");
-    }
+  const handlePreviewFile = (fileId) => {
+    // Open PDF directly in new tab using the API URL
+    const previewUrl = `${API}/roaster/files/${fileId}`;
+    window.open(previewUrl, '_blank');
+    toast.success("Opening PDF in new tab...");
   };
 
   const openDeleteFileDialog = (file) => {
