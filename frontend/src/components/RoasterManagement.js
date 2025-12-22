@@ -125,8 +125,8 @@ export default function RoasterManagement({ user, token, workers }) {
   };
 
   const handlePreviewFile = (fileId) => {
-    // Open PDF directly in new tab using the API URL
-    const previewUrl = `${API}/roaster/files/${fileId}`;
+    // Open PDF directly in new tab using the preview endpoint with token
+    const previewUrl = `${API}/roaster/preview/${fileId}?token=${token}`;
     window.open(previewUrl, '_blank');
     toast.success("Opening PDF in new tab...");
   };
