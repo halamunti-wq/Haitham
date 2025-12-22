@@ -667,6 +667,34 @@ async def admin_approve_shift_swap(swap_id: str, approval: ShiftSwapApproval, cu
     )
     return {"message": "Shift swap updated by admin"}
 
+@api_router.delete("/shift-swaps/{swap_id}")
+async def delete_shift_swap(swap_id: str, current_admin: User = Depends(get_current_admin)):
+    result = await db.shift_swaps.delete_one({"id": swap_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Shift swap not found")
+    return {"message": "Shift swap deleted"}
+
+class ShiftSwapUpdate(BaseModel):
+    shift_date: Optional[str] = None
+    shift_type: Optional[str] = None
+    reason: Optional[str] = None
+    status: Optional[str] = None
+    admin_notes: Optional[str] = None
+
+@api_router.put("/shift-swaps/{swap_id}")
+async def update_shift_swap(swap_id: str, update: ShiftSwapUpdate, current_admin: User = Depends(get_current_admin)):
+    update_data = {k: v for k, v in update.dict().items() if v is not None}
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No update data provided")
+    
+    result = await db.shift_swaps.update_one(
+        {"id": swap_id},
+        {"$set": update_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Shift swap not found")
+    return {"message": "Shift swap updated"}
+
 # Performance routes
 @api_router.get("/performance/calculate")
 async def calculate_performance(current_admin: User = Depends(get_current_admin)):
