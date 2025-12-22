@@ -1238,8 +1238,9 @@ async def download_roaster_file(file_id: str, current_user: User = Depends(get_c
     
     return FileResponse(
         path=str(file_path),
+        filename=file_doc["filename"],
         media_type="application/pdf",
-        headers={"Content-Disposition": "inline"}  # Inline display, not download
+        headers={"Content-Disposition": f"attachment; filename={file_doc['filename']}"}  # Force download
     )
 
 # Preview/Download roaster PDF with token in query param (for opening in new tab)
