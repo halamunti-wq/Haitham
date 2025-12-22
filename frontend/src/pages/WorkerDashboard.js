@@ -53,7 +53,7 @@ export default function WorkerDashboard({ user, token, onLogout }) {
         axios.get(`${API}/errors/user/${user.id}`, config),
         axios.get(`${API}/performance`, config),
         axios.get(`${API}/shift-swaps`, config),
-        axios.get(`${API}/users`, config).catch(() => ({ data: [] })) // Fetch all users for swap dropdown
+        axios.get(`${API}/users/workers`, config).catch(() => ({ data: [] })) // Fetch all workers for swap dropdown
       ]);
       setActiveShift(activeShiftRes.data);
       setShifts(shiftsRes.data);
