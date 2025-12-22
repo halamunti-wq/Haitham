@@ -376,6 +376,15 @@ async def get_all_users(current_admin: User = Depends(get_current_admin)):
             user['created_at'] = datetime.fromisoformat(user['created_at'])
     return users
 
+@api_router.get("/users/workers", response_model=List[User])
+async def get_all_workers(current_user: User = Depends(get_current_user)):
+    """Get all workers - accessible by any authenticated user for shift swaps"""
+    users = await db.users.find({"role": "worker"}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    for user in users:
+        if isinstance(user.get('created_at'), str):
+            user['created_at'] = datetime.fromisoformat(user['created_at'])
+    return users
+
 @api_router.delete("/users/{user_id}")
 async def delete_user(user_id: str, current_admin: User = Depends(get_current_admin)):
     await db.users.delete_one({"id": user_id})
