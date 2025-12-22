@@ -405,12 +405,12 @@ export default function RoasterManagement({ user, token, workers }) {
                   <div className="flex gap-2">
                     <Button 
                       size="sm" 
-                      variant="outline"
-                      onClick={() => handlePreviewFile(file.id)}
+                      variant={selectedPreviewFile?.id === file.id ? "default" : "outline"}
+                      onClick={() => handlePreviewFile(file.id, file.filename)}
                       data-testid={`preview-file-${file.id}`}
                     >
                       <Eye className="w-4 h-4 mr-2" />
-                      Preview
+                      {selectedPreviewFile?.id === file.id ? "Viewing" : "Preview"}
                     </Button>
                     <Button 
                       size="sm" 
@@ -435,6 +435,38 @@ export default function RoasterManagement({ user, token, workers }) {
                 </div>
               ))}
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Inline PDF Preview */}
+      {isPreviewOpen && selectedPreviewFile && (
+        <Card className="border-2 border-primary">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <Eye className="w-5 h-5" />
+                Preview: {selectedPreviewFile.filename}
+              </CardTitle>
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={closePreview}
+                data-testid="close-preview-btn"
+              >
+                <XCircle className="w-4 h-4 mr-2" />
+                Close Preview
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <iframe
+              src={`${API}/roaster/preview/${selectedPreviewFile.id}?token=${encodeURIComponent(token)}`}
+              width="100%"
+              height="600"
+              style={{ border: '1px solid #e5e7eb', borderRadius: '8px' }}
+              title={`Preview: ${selectedPreviewFile.filename}`}
+            />
           </CardContent>
         </Card>
       )}
