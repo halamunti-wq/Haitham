@@ -183,7 +183,10 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
       {/* Pending Worker Approval */}
       {user.role === "worker" && shiftSwaps.filter(s => s.target_id === user.id && s.status === "pending_worker").length > 0 && (
         <div>
-          <h3 className="text-xl font-semibold mb-3">Pending Your Approval</h3>
+          <h3 className="text-xl font-semibold mb-3 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-yellow-500" />
+            Pending Your Approval
+          </h3>
           <div className="grid gap-4">
             {shiftSwaps.filter(s => s.target_id === user.id && s.status === "pending_worker").map((swap) => (
               <Card key={swap.id} className="border-l-4 border-yellow-500" data-testid={`swap-pending-approval-${swap.id}`}>
@@ -229,7 +232,10 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
       {/* Admin Pending Approval */}
       {user.role === "admin" && shiftSwaps.filter(s => s.status === "pending_admin").length > 0 && (
         <div>
-          <h3 className="text-xl font-semibold mb-3">Pending Admin Approval</h3>
+          <h3 className="text-xl font-semibold mb-3 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-orange-500" />
+            Pending Admin Approval
+          </h3>
           <div className="grid gap-4">
             {shiftSwaps.filter(s => s.status === "pending_admin").map((swap) => (
               <Card key={swap.id} className="border-l-4 border-orange-500" data-testid={`swap-admin-pending-${swap.id}`}>
@@ -272,26 +278,59 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
         </div>
       )}
 
-      {/* All Swaps History */}
-      <div>
-        <h3 className="text-xl font-semibold mb-3">Swap History</h3>
-        <div className="grid gap-4">
-          {shiftSwaps.filter(s => s.status !== "pending_worker" && s.status !== "pending_admin").length === 0 ? (
-            <Card>
-              <CardContent className="p-8 text-center text-muted-foreground">
-                No swap history
-              </CardContent>
-            </Card>
-          ) : (
-            shiftSwaps.filter(s => s.status !== "pending_worker" && s.status !== "pending_admin").map((swap) => (
-              <Card key={swap.id} data-testid={`swap-${swap.id}`}>
+      {/* Pending Requests (My pending requests or requests waiting for target worker) */}
+      {shiftSwaps.filter(s => 
+        (s.requester_id === user.id && (s.status === "pending_worker" || s.status === "pending_admin")) ||
+        (user.role === "admin" && s.status === "pending_worker")
+      ).length > 0 && (
+        <div>
+          <h3 className="text-xl font-semibold mb-3 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-blue-500" />
+            Pending Requests
+          </h3>
+          <div className="grid gap-4">
+            {shiftSwaps.filter(s => 
+              (s.requester_id === user.id && (s.status === "pending_worker" || s.status === "pending_admin")) ||
+              (user.role === "admin" && s.status === "pending_worker")
+            ).map((swap) => (
+              <Card key={swap.id} className="border-l-4 border-blue-500" data-testid={`swap-pending-${swap.id}`}>
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <div>
                       <CardTitle className="text-lg">
-                        {user.role === "admin" ? `${swap.requester_name} → ${swap.target_name}` :
-                         swap.requester_id === user.id ? `You → ${swap.target_name}` : 
-                         `${swap.requester_name} → You`}
+                        {swap.requester_name} → {swap.target_name}
+                      </CardTitle>
+                      <CardDescription>
+                        Date: {swap.shift_date} | Shift: {getShiftTypeName(swap.shift_type)}
+                      </CardDescription>
+                    </div>
+                    <Badge className={getStatusColor(swap.status)}>{formatStatus(swap.status)}</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm">{swap.reason}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Approved Requests */}
+      {shiftSwaps.filter(s => s.status === "approved" || s.status === "approved_worker").length > 0 && (
+        <div>
+          <h3 className="text-xl font-semibold mb-3 flex items-center gap-2">
+            <CheckCircle className="w-5 h-5 text-green-500" />
+            Approved Requests
+          </h3>
+          <div className="grid gap-4">
+            {shiftSwaps.filter(s => s.status === "approved" || s.status === "approved_worker").map((swap) => (
+              <Card key={swap.id} className="border-l-4 border-green-500" data-testid={`swap-approved-${swap.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle className="text-lg">
+                        {swap.requester_name} → {swap.target_name}
                       </CardTitle>
                       <CardDescription>
                         Date: {swap.shift_date} | Shift: {getShiftTypeName(swap.shift_type)}
@@ -303,12 +342,56 @@ export default function ShiftSwapManagement({ user, token, workers, onUpdate }) 
                 <CardContent>
                   <p className="text-sm">{swap.reason}</p>
                   {swap.admin_notes && (
-                    <p className="text-sm text-muted-foreground mt-2">Admin: {swap.admin_notes}</p>
+                    <p className="text-sm text-muted-foreground mt-2">Admin Notes: {swap.admin_notes}</p>
                   )}
                 </CardContent>
               </Card>
-            ))
-          )}
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Full Swap Registry */}
+      <div>
+        <h3 className="text-xl font-semibold mb-3 flex items-center gap-2">
+          <ClipboardList className="w-5 h-5" />
+          Full Swap Registry
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b bg-muted/50">
+                <th className="text-left p-3 font-semibold">Requester</th>
+                <th className="text-left p-3 font-semibold">Target Worker</th>
+                <th className="text-left p-3 font-semibold">Date</th>
+                <th className="text-left p-3 font-semibold">Shift</th>
+                <th className="text-left p-3 font-semibold">Status</th>
+                <th className="text-left p-3 font-semibold">Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shiftSwaps.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="p-8 text-center text-muted-foreground">
+                    No swap requests found
+                  </td>
+                </tr>
+              ) : (
+                shiftSwaps.map((swap) => (
+                  <tr key={swap.id} className="border-b hover:bg-muted/30" data-testid={`swap-registry-${swap.id}`}>
+                    <td className="p-3">{swap.requester_name}</td>
+                    <td className="p-3">{swap.target_name}</td>
+                    <td className="p-3">{swap.shift_date}</td>
+                    <td className="p-3">{getShiftTypeName(swap.shift_type)}</td>
+                    <td className="p-3">
+                      <Badge className={getStatusColor(swap.status)}>{formatStatus(swap.status)}</Badge>
+                    </td>
+                    <td className="p-3 max-w-xs truncate">{swap.reason}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
