@@ -152,6 +152,7 @@ export default function RoasterManagement({ user, token, workers }) {
         setPreviewFilename(file.filename);
       }
       
+      // Open PDF in new tab for preview (avoids Chrome blocking issues)
       const response = await axios.get(`${API}/roaster/files/${fileId}`, {
         ...config,
         responseType: 'blob'
@@ -159,8 +160,16 @@ export default function RoasterManagement({ user, token, workers }) {
       
       const blob = new Blob([response.data], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
-      setPreviewUrl(url);
-      setPreviewDialogOpen(true);
+      
+      // Open in new tab
+      window.open(url, '_blank');
+      
+      // Clean up after a delay
+      setTimeout(() => {
+        window.URL.revokeObjectURL(url);
+      }, 1000);
+      
+      toast.success(`Opened: ${file?.filename || 'PDF'}`);
     } catch (error) {
       console.error("Preview error:", error);
       toast.error("Failed to load preview");
