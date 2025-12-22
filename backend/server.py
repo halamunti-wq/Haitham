@@ -389,6 +389,15 @@ async def get_all_workers(current_user: User = Depends(get_current_user)):
             user['created_at'] = datetime.fromisoformat(user['created_at'])
     return users
 
+@api_router.get("/users/all", response_model=List[User])
+async def get_all_users_for_messaging(current_user: User = Depends(get_current_user)):
+    """Get all users (admins and workers) - accessible by any authenticated user for private messaging"""
+    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    for user in users:
+        if isinstance(user.get('created_at'), str):
+            user['created_at'] = datetime.fromisoformat(user['created_at'])
+    return users
+
 @api_router.delete("/users/{user_id}")
 async def delete_user(user_id: str, current_admin: User = Depends(get_current_admin)):
     await db.users.delete_one({"id": user_id})
