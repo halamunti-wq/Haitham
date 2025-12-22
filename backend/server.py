@@ -1267,8 +1267,8 @@ async def preview_roaster_file(file_id: str, token: str = None):
     
     return FileResponse(
         path=str(file_path),
-        filename=file_doc["filename"],
-        media_type="application/pdf"
+        media_type="application/pdf",
+        headers={"Content-Disposition": "inline"}  # Inline display, not download
     )
 
 # Delete uploaded roaster PDF (Admin only)
