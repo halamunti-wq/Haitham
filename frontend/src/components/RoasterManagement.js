@@ -31,6 +31,10 @@ export default function RoasterManagement({ user, token, workers }) {
     notes: ""
   });
   const fileInputRef = useRef(null);
+  
+  // Inline preview state
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [selectedPreviewFile, setSelectedPreviewFile] = useState(null);
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
