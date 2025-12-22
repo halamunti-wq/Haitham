@@ -130,28 +130,16 @@ export default function RoasterManagement({ user, token, workers }) {
     }
   };
 
-  const handlePreviewFile = (fileId) => {
-    // Build preview URL with token for authentication
-    const previewUrl = `${API}/roaster/preview/${fileId}?token=${encodeURIComponent(token)}`;
-    
-    // Open in new tab - use noopener,noreferrer for security
-    const newWindow = window.open(previewUrl, '_blank', 'noopener,noreferrer');
-    
-    if (newWindow) {
-      toast.success("Opening PDF in new tab...");
-    } else {
-      // Popup was blocked, provide alternative
-      toast.error("Popup blocked! Please allow popups or use the download button.");
-      
-      // Fallback: create a clickable link
-      const link = document.createElement('a');
-      link.href = previewUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
+  const handlePreviewFile = (fileId, filename) => {
+    // Set the selected file for inline preview
+    setSelectedPreviewFile({ id: fileId, filename: filename });
+    setIsPreviewOpen(true);
+    toast.success(`Previewing: ${filename}`);
+  };
+
+  const closePreview = () => {
+    setIsPreviewOpen(false);
+    setSelectedPreviewFile(null);
   };
 
   const openDeleteFileDialog = (file) => {
