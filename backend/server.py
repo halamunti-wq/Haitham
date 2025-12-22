@@ -891,15 +891,16 @@ async def get_employee_of_month(current_user: User = Depends(get_current_user)):
 
 # Private messaging routes
 @api_router.post("/messages/private", response_model=PrivateMessage)
-async def send_private_message(message: PrivateMessageCreate, current_admin: User = Depends(get_current_admin)):
+async def send_private_message(message: PrivateMessageCreate, current_user: User = Depends(get_current_user)):
+    # Any authenticated user can send private messages
     # Get recipient user
     recipient = await db.users.find_one({"id": message.to_user_id}, {"_id": 0})
     if not recipient:
         raise HTTPException(status_code=404, detail="Recipient not found")
     
     msg_obj = PrivateMessage(
-        from_admin_id=current_admin.id,
-        from_admin_name=current_admin.name,
+        from_user_id=current_user.id,
+        from_user_name=current_user.name,
         to_user_id=message.to_user_id,
         to_user_name=recipient['name'],
         content=message.content
