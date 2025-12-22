@@ -173,15 +173,6 @@ export default function RoasterManagement({ user, token, workers }) {
     }
   };
 
-  const closePreview = () => {
-    setPreviewDialogOpen(false);
-    if (previewUrl) {
-      window.URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
-    }
-    setPreviewFilename("");
-  };
-
   const openDeleteFileDialog = (file) => {
     setFileToDelete(file);
     setDeleteFileDialogOpen(true);
