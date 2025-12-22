@@ -93,12 +93,40 @@ export default function RoasterManagement({ user, token, workers }) {
 
   const handleDownloadFile = async (fileId, filename) => {
     try {
-      toast.info("Starting download...");
+      toast.info("Preparing download...");
       const response = await axios.get(`${API}/roaster/files/${fileId}`, {
         ...config,
         responseType: 'blob'
       });
-      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      
+      // Try to use the File System Access API for "Save As" dialog
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: filename,
+            types: [{
+              description: 'PDF Files',
+              accept: { 'application/pdf': ['.pdf'] }
+            }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          toast.success(`Saved: ${filename}`);
+          return;
+        } catch (err) {
+          // User cancelled or API not fully supported, fall back to regular download
+          if (err.name === 'AbortError') {
+            toast.info("Download cancelled");
+            return;
+          }
+        }
+      }
+      
+      // Fallback for browsers without File System Access API
+      const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute('download', filename);
