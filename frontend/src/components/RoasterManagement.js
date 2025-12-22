@@ -20,6 +20,9 @@ export default function RoasterManagement({ user, token, workers }) {
   const [uploading, setUploading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteFileDialogOpen, setDeleteFileDialogOpen] = useState(false);
+  const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [previewFilename, setPreviewFilename] = useState("");
   const [fileToDelete, setFileToDelete] = useState(null);
   const [editingShift, setEditingShift] = useState(null);
   const [shiftData, setShiftData] = useState({
