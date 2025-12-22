@@ -932,9 +932,10 @@ async def mark_message_read(message_id: str, current_user: User = Depends(get_cu
     return {"message": "Message marked as read"}
 
 @api_router.get("/messages/private/sent", response_model=List[PrivateMessage])
-async def get_sent_private_messages(current_admin: User = Depends(get_current_admin)):
+async def get_sent_private_messages(current_user: User = Depends(get_current_user)):
+    # Any authenticated user can get their sent messages
     messages = await db.private_messages.find(
-        {"from_admin_id": current_admin.id},
+        {"from_user_id": current_user.id},
         {"_id": 0}
     ).sort("sent_time", -1).to_list(1000)
     
