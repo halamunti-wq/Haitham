@@ -150,59 +150,6 @@ export default function RoasterManagement({ user, token, workers }) {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      if (editingShift) {
-        await axios.put(`${API}/roaster/${editingShift.id}`, shiftData, config);
-        toast.success("Shift updated!");
-      } else {
-        await axios.post(`${API}/roaster`, shiftData, config);
-        toast.success("Shift added!");
-      }
-      setDialogOpen(false);
-      setEditingShift(null);
-      setShiftData({
-        user_id: "",
-        shift_date: "",
-        start_time: "09:00",
-        end_time: "17:00",
-        shift_type: "morning",
-        notes: ""
-      });
-      fetchShifts();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to save shift");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleEdit = (shift) => {
-    setEditingShift(shift);
-    setShiftData({
-      user_id: shift.user_id,
-      shift_date: new Date(shift.shift_date).toISOString().slice(0, 16),
-      start_time: shift.start_time,
-      end_time: shift.end_time,
-      shift_type: shift.shift_type,
-      notes: shift.notes || ""
-    });
-    setDialogOpen(true);
-  };
-
-  const handleDelete = async (shiftId) => {
-    if (!window.confirm("Are you sure you want to delete this shift?")) return;
-    try {
-      await axios.delete(`${API}/roaster/${shiftId}`, config);
-      toast.success("Shift deleted!");
-      fetchShifts();
-    } catch (error) {
-      toast.error("Failed to delete shift");
-    }
-  };
-
   const handleDownloadPDF = async () => {
     try {
       const response = await axios.get(`${API}/roaster/pdf`, {
