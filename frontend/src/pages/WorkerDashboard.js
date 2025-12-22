@@ -384,7 +384,7 @@ export default function WorkerDashboard({ user, token, onLogout }) {
           </TabsContent>
 
           <TabsContent value="private" className="space-y-4">
-            <PrivateMessaging user={user} token={token} workers={workers} />
+            <PrivateMessaging user={user} token={token} workers={allUsers} />
           </TabsContent>
 
           <TabsContent value="roaster" className="space-y-4">
