@@ -7,7 +7,7 @@ import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "./ui/dialog";
 import { Badge } from "./ui/badge";
-import { Calendar, Download, Edit, Trash2, Upload, FileText, AlertTriangle, Eye } from "lucide-react";
+import { Calendar, Download, Edit, Trash2, Upload, FileText, AlertTriangle, Eye, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
