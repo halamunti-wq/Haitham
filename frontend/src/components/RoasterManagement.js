@@ -538,32 +538,6 @@ export default function RoasterManagement({ user, token, workers }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* PDF Preview Dialog */}
-      <Dialog open={previewDialogOpen} onOpenChange={closePreview}>
-        <DialogContent className="max-w-4xl h-[80vh]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Eye className="w-5 h-5" />
-              Preview: {previewFilename}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 h-full min-h-[60vh]">
-            {previewUrl && (
-              <iframe
-                src={previewUrl}
-                className="w-full h-full min-h-[55vh] border rounded-md"
-                title="PDF Preview"
-              />
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={closePreview}>
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
