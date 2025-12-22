@@ -2,12 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "./ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "./ui/dialog";
 import { Badge } from "./ui/badge";
-import { Calendar, Download, Edit, Trash2, Upload, FileText, AlertTriangle, Eye, XCircle } from "lucide-react";
+import { Download, Trash2, Upload, FileText, AlertTriangle, Eye, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -18,18 +15,8 @@ export default function RoasterManagement({ user, token, workers }) {
   const [roasterFiles, setRoasterFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteFileDialogOpen, setDeleteFileDialogOpen] = useState(false);
   const [fileToDelete, setFileToDelete] = useState(null);
-  const [editingShift, setEditingShift] = useState(null);
-  const [shiftData, setShiftData] = useState({
-    user_id: "",
-    shift_date: "",
-    start_time: "09:00",
-    end_time: "17:00",
-    shift_type: "morning",
-    notes: ""
-  });
   const fileInputRef = useRef(null);
   
   // Inline preview state
