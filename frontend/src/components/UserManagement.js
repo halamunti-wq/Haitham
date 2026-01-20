@@ -6,21 +6,26 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "./ui/dialog";
 import { Badge } from "./ui/badge";
-import { Trash2, Key, Edit, AlertTriangle } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Trash2, Key, Edit, AlertTriangle, Users } from "lucide-react";
 import { toast } from "sonner";
 import UserCreation from "./UserCreation";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F", "ADMIN"];
+
 export default function UserManagement({ token, users, onUpdate }) {
   const [loading, setLoading] = useState(false);
   const [resetDialog, setResetDialog] = useState(false);
   const [editDialog, setEditDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
+  const [watchGroupDialog, setWatchGroupDialog] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [newPassword, setNewPassword] = useState("");
   const [editData, setEditData] = useState({ name: "", role: "" });
+  const [selectedWatchGroup, setSelectedWatchGroup] = useState("A");
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
@@ -84,6 +89,32 @@ export default function UserManagement({ token, users, onUpdate }) {
     setSelectedUser(user);
     setEditData({ name: user.name, role: user.role });
     setEditDialog(true);
+  };
+
+  const openWatchGroupDialog = (user) => {
+    setSelectedUser(user);
+    setSelectedWatchGroup(user.watch_group || (user.role === "admin" ? "ADMIN" : "A"));
+    setWatchGroupDialog(true);
+  };
+
+  const handleUpdateWatchGroup = async () => {
+    if (!selectedUser) return;
+    setLoading(true);
+    try {
+      await axios.put(
+        `${API}/users/${selectedUser.id}/watch-group`,
+        { watch_group: selectedWatchGroup },
+        config
+      );
+      toast.success(`Watch group updated for ${selectedUser.name}!`);
+      setWatchGroupDialog(false);
+      setSelectedUser(null);
+      if (onUpdate) onUpdate();
+    } catch (error) {
+      toast.error("Failed to update watch group");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const formatDateTime = (dateString) => {
