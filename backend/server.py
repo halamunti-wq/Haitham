@@ -1344,6 +1344,11 @@ async def admin_create_user(user_data: AdminUserCreate, current_admin: User = De
     doc['created_at'] = doc['created_at'].isoformat()
     if user_data.phone:
         doc['phone'] = user_data.phone
+    # Add watch_group - default to ADMIN for admins, A for workers
+    if user_data.watch_group:
+        doc['watch_group'] = user_data.watch_group.upper()
+    else:
+        doc['watch_group'] = "ADMIN" if user_data.role == "admin" else "A"
     
     await db.users.insert_one(doc)
     return user_obj
