@@ -11,6 +11,8 @@ import { toast } from "sonner";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F"];
+
 export default function UserCreation({ token, onUserCreated }) {
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -18,7 +20,8 @@ export default function UserCreation({ token, onUserCreated }) {
     password: "",
     name: "",
     phone: "",
-    role: "worker"
+    role: "worker",
+    watch_group: "A"
   });
 
   const config = {
@@ -39,7 +42,9 @@ export default function UserCreation({ token, onUserCreated }) {
       const email = generateEmail(userData.name);
       const submitData = {
         ...userData,
-        email: email
+        email: email,
+        // Set watch_group to ADMIN for admin users
+        watch_group: userData.role === "admin" ? "ADMIN" : userData.watch_group
       };
       
       await axios.post(`${API}/admin/users`, submitData, config);
@@ -49,7 +54,8 @@ export default function UserCreation({ token, onUserCreated }) {
         password: "",
         name: "",
         phone: "",
-        role: "worker"
+        role: "worker",
+        watch_group: "A"
       });
       if (onUserCreated) {
         await onUserCreated();
@@ -125,6 +131,21 @@ export default function UserCreation({ token, onUserCreated }) {
               </SelectContent>
             </Select>
           </div>
+          {userData.role === "worker" && (
+            <div className="space-y-2">
+              <Label>Watch Group</Label>
+              <Select value={userData.watch_group} onValueChange={(value) => setUserData({ ...userData, watch_group: value })}>
+                <SelectTrigger data-testid="user-watch-group-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {WATCH_GROUPS.map(group => (
+                    <SelectItem key={group} value={group}>{group} Watch</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={loading} data-testid="submit-user-btn">
             Create User
           </Button>
