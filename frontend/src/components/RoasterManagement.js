@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Badge } from "./ui/badge";
 import { Download, Trash2, Upload, FileText, AlertTriangle, Eye, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import RosterGrid from "./RosterGrid";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -362,6 +363,9 @@ export default function RoasterManagement({ user, token, workers }) {
           )}
         </div>
       </div>
+
+      {/* Editable Roster Grid - New Section */}
+      <RosterGrid user={user} token={token} />
 
       {/* Delete File Confirmation Dialog */}
       <Dialog open={deleteFileDialogOpen} onOpenChange={setDeleteFileDialogOpen}>
