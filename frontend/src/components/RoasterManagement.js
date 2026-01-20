@@ -310,9 +310,7 @@ export default function RoasterManagement({ user, token, workers }) {
           <CardContent>
             <iframe
               src={`${API}/roaster/preview/${selectedPreviewFile.id}?token=${encodeURIComponent(token)}`}
-              width="100%"
-              height="600"
-              style={{ border: '1px solid #e5e7eb', borderRadius: '8px' }}
+              style={{ width: '100%', height: '75vh', border: '1px solid #e5e7eb', borderRadius: '8px' }}
               title={`Preview: ${selectedPreviewFile.filename}`}
             />
           </CardContent>
