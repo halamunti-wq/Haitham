@@ -318,52 +318,6 @@ export default function RoasterManagement({ user, token, workers }) {
         </Card>
       )}
 
-      {/* Shifts Section */}
-      <div>
-        <h3 className="text-xl font-semibold mb-4">Scheduled Shifts</h3>
-        <div className="grid gap-4">
-          {shifts.length === 0 ? (
-            <Card>
-              <CardContent className="p-8 text-center text-muted-foreground">
-                No shifts scheduled
-              </CardContent>
-            </Card>
-          ) : (
-            shifts.map((shift) => (
-              <Card key={shift.id} data-testid={`roaster-shift-${shift.id}`}>
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <CardTitle>{shift.user_name}</CardTitle>
-                      <CardDescription>{formatDate(shift.shift_date)}</CardDescription>
-                    </div>
-                    <Badge>{shift.shift_type}</Badge>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <p className="text-sm"><strong>Time:</strong> {shift.start_time} - {shift.end_time}</p>
-                    {shift.notes && <p className="text-sm text-muted-foreground">{shift.notes}</p>}
-                    {user.role === "admin" && (
-                      <div className="flex gap-2 mt-4">
-                        <Button size="sm" variant="outline" onClick={() => handleEdit(shift)} data-testid={`edit-roaster-${shift.id}`}>
-                          <Edit className="w-4 h-4 mr-2" />
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="destructive" onClick={() => handleDelete(shift.id)} data-testid={`delete-roaster-${shift.id}`}>
-                          <Trash2 className="w-4 h-4 mr-2" />
-                          Delete
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          )}
-        </div>
-      </div>
-
       {/* Editable Roster Grid - New Section */}
       <RosterGrid user={user} token={token} />
 
