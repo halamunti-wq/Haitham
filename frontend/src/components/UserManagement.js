@@ -138,15 +138,29 @@ export default function UserManagement({ token, users, onUpdate }) {
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <CardTitle>{worker.name}</CardTitle>
                       <Badge variant={worker.role === 'admin' ? 'default' : 'secondary'}>
                         {worker.role}
                       </Badge>
+                      {worker.watch_group && (
+                        <Badge variant="outline" className="text-xs">
+                          {worker.watch_group === "ADMIN" ? "Admin" : `${worker.watch_group} Watch`}
+                        </Badge>
+                      )}
                     </div>
                     <CardDescription>{worker.email}</CardDescription>
                   </div>
                   <div className="flex gap-2 flex-wrap justify-end">
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      onClick={() => openWatchGroupDialog(worker)}
+                      data-testid={`watch-group-${worker.id}`}
+                    >
+                      <Users className="w-4 h-4 mr-2" />
+                      Watch
+                    </Button>
                     <Button 
                       size="sm" 
                       variant="outline" 
