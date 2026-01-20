@@ -1,0 +1,343 @@
+import { useState, useEffect, useCallback } from "react";
+import axios from "axios";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Button } from "./ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Badge } from "./ui/badge";
+import { Save, Users, Calendar, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+// Shift type colors
+const SHIFT_COLORS = {
+  M: "bg-blue-500 text-white",       // Morning
+  E: "bg-orange-500 text-white",     // Evening
+  N: "bg-purple-700 text-white",     // Night
+  OFF: "bg-gray-400 text-white",     // Off
+  V: "bg-green-500 text-white",      // Vacation
+  C: "bg-red-500 text-white",        // Close/Call
+  "": "bg-gray-100 text-gray-400"    // Empty
+};
+
+const SHIFT_OPTIONS = ["M", "E", "N", "OFF", "V", "C", ""];
+
+const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F", "ADMIN"];
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"
+];
+
+const WEEKDAY_NAMES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+
+export default function RosterGrid({ user, token }) {
+  const [selectedYear, setSelectedYear] = useState(2026);
+  const [selectedMonth, setSelectedMonth] = useState(1); // January = 1
+  const [gridData, setGridData] = useState([]);
+  const [usersByWatch, setUsersByWatch] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [pendingChanges, setPendingChanges] = useState({});
+  
+  const isAdmin = user.role === "admin";
+
+  const config = {
+    headers: { Authorization: `Bearer ${token}` }
+  };
+
+  // Get number of days in selected month
+  const getDaysInMonth = (year, month) => {
+    return new Date(year, month, 0).getDate();
+  };
+
+  // Get weekday for a specific day
+  const getWeekday = (year, month, day) => {
+    const date = new Date(year, month - 1, day);
+    return WEEKDAY_NAMES[date.getDay()];
+  };
+
+  // Generate array of days for the month
+  const daysInMonth = getDaysInMonth(selectedYear, selectedMonth);
+  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+  // Fetch grid data
+  const fetchGridData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [gridResponse, watchResponse] = await Promise.all([
+        axios.get(`${API}/roster-grid/${selectedYear}/${selectedMonth}`, config),
+        axios.get(`${API}/roster-grid/users-by-watch`, config)
+      ]);
+      
+      setGridData(gridResponse.data);
+      setUsersByWatch(watchResponse.data);
+    } catch (error) {
+      console.error("Error fetching roster grid:", error);
+      toast.error("Failed to load roster grid");
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedYear, selectedMonth, token]);
+
+  useEffect(() => {
+    fetchGridData();
+    setPendingChanges({}); // Clear pending changes when month/year changes
+  }, [fetchGridData]);
+
+  // Get shift value for a user on a specific day
+  const getShiftValue = (userId, day) => {
+    // Check pending changes first
+    const key = `${userId}-${day}`;
+    if (pendingChanges[key] !== undefined) {
+      return pendingChanges[key];
+    }
+    
+    // Then check grid data
+    const userData = gridData.find(g => g.user_id === userId);
+    return userData?.shifts?.[String(day)] || "";
+  };
+
+  // Handle cell change
+  const handleCellChange = (userId, day, value) => {
+    if (!isAdmin) return;
+    
+    const key = `${userId}-${day}`;
+    setPendingChanges(prev => ({
+      ...prev,
+      [key]: value
+    }));
+  };
+
+  // Save all pending changes
+  const saveChanges = async () => {
+    if (Object.keys(pendingChanges).length === 0) {
+      toast.info("No changes to save");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // Convert pending changes to cells array
+      const cells = Object.entries(pendingChanges).map(([key, value]) => {
+        const [userId, day] = key.split("-");
+        return {
+          user_id: userId,
+          day: parseInt(day),
+          value: value
+        };
+      });
+
+      await axios.put(`${API}/roster-grid`, {
+        year: selectedYear,
+        month: selectedMonth,
+        cells: cells
+      }, config);
+
+      toast.success(`Saved ${cells.length} changes!`);
+      setPendingChanges({});
+      fetchGridData(); // Refresh data
+    } catch (error) {
+      console.error("Error saving roster grid:", error);
+      toast.error("Failed to save changes");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Years for selector
+  const years = [2024, 2025, 2026, 2027, 2028];
+
+  // Check if there are pending changes
+  const hasChanges = Object.keys(pendingChanges).length > 0;
+
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="w-5 h-5" />
+              Manual Roster Editor
+            </CardTitle>
+            <CardDescription>
+              {isAdmin 
+                ? "Click on cells to assign shifts. Save when done."
+                : "View the monthly roster schedule (read-only)"}
+            </CardDescription>
+          </div>
+          
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Month Selector */}
+            <Select 
+              value={String(selectedMonth)} 
+              onValueChange={(v) => setSelectedMonth(parseInt(v))}
+            >
+              <SelectTrigger className="w-[140px]" data-testid="month-selector">
+                <SelectValue placeholder="Select month" />
+              </SelectTrigger>
+              <SelectContent>
+                {MONTH_NAMES.map((name, idx) => (
+                  <SelectItem key={idx + 1} value={String(idx + 1)}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {/* Year Selector */}
+            <Select 
+              value={String(selectedYear)} 
+              onValueChange={(v) => setSelectedYear(parseInt(v))}
+            >
+              <SelectTrigger className="w-[100px]" data-testid="year-selector">
+                <SelectValue placeholder="Year" />
+              </SelectTrigger>
+              <SelectContent>
+                {years.map(year => (
+                  <SelectItem key={year} value={String(year)}>
+                    {year}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {/* Save Button (Admin only) */}
+            {isAdmin && (
+              <Button 
+                onClick={saveChanges} 
+                disabled={!hasChanges || saving}
+                data-testid="save-roster-btn"
+              >
+                {saving ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4 mr-2" />
+                )}
+                {saving ? "Saving..." : `Save ${hasChanges ? `(${Object.keys(pendingChanges).length})` : ""}`}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Legend */}
+        <div className="flex flex-wrap gap-2 mt-4">
+          <span className="text-sm font-medium mr-2">Legend:</span>
+          {SHIFT_OPTIONS.filter(s => s !== "").map(shift => (
+            <Badge 
+              key={shift} 
+              className={`${SHIFT_COLORS[shift]} text-xs`}
+            >
+              {shift === "M" && "M - Morning"}
+              {shift === "E" && "E - Evening"}
+              {shift === "N" && "N - Night"}
+              {shift === "OFF" && "OFF - Off"}
+              {shift === "V" && "V - Vacation"}
+              {shift === "C" && "C - Call"}
+            </Badge>
+          ))}
+        </div>
+      </CardHeader>
+
+      <CardContent>
+        {loading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            <span className="ml-2">Loading roster...</span>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm" data-testid="roster-grid-table">
+              <thead>
+                {/* Day numbers row */}
+                <tr className="bg-muted">
+                  <th className="border p-2 text-left sticky left-0 bg-muted z-10 min-w-[150px]">
+                    <div className="flex items-center gap-2">
+                      <Users className="w-4 h-4" />
+                      Employee / Date
+                    </div>
+                  </th>
+                  {days.map(day => (
+                    <th 
+                      key={day} 
+                      className="border p-1 text-center min-w-[40px]"
+                    >
+                      <div className="font-bold">{day}</div>
+                      <div className="text-xs font-normal text-muted-foreground">
+                        {getWeekday(selectedYear, selectedMonth, day)}
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {WATCH_GROUPS.map(watchGroup => {
+                  // Get users in this watch group
+                  const usersInGroup = (usersByWatch[watchGroup] || []);
+                  
+                  if (usersInGroup.length === 0) return null;
+
+                  return (
+                    <React.Fragment key={watchGroup}>
+                      {/* Watch group header row */}
+                      <tr className="bg-primary/10">
+                        <td 
+                          colSpan={daysInMonth + 1} 
+                          className="border p-2 font-bold text-primary"
+                        >
+                          {watchGroup === "ADMIN" ? "ADMIN" : `${watchGroup} WATCH`}
+                        </td>
+                      </tr>
+                      
+                      {/* User rows in this watch group */}
+                      {usersInGroup.map(watchUser => (
+                        <tr key={watchUser.id} className="hover:bg-muted/50">
+                          <td className="border p-2 sticky left-0 bg-background z-10 font-medium">
+                            {watchUser.name}
+                          </td>
+                          {days.map(day => {
+                            const value = getShiftValue(watchUser.id, day);
+                            const isPending = pendingChanges[`${watchUser.id}-${day}`] !== undefined;
+                            
+                            return (
+                              <td 
+                                key={day} 
+                                className={`border p-0 text-center ${isPending ? "ring-2 ring-yellow-500" : ""}`}
+                              >
+                                {isAdmin ? (
+                                  <select
+                                    value={value}
+                                    onChange={(e) => handleCellChange(watchUser.id, day, e.target.value)}
+                                    className={`w-full h-8 text-center text-xs font-bold cursor-pointer border-0 ${SHIFT_COLORS[value] || SHIFT_COLORS[""]}`}
+                                    data-testid={`cell-${watchUser.id}-${day}`}
+                                  >
+                                    <option value="">-</option>
+                                    {SHIFT_OPTIONS.filter(s => s !== "").map(opt => (
+                                      <option key={opt} value={opt}>{opt}</option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <div 
+                                    className={`w-full h-8 flex items-center justify-center text-xs font-bold ${SHIFT_COLORS[value] || SHIFT_COLORS[""]}`}
+                                    data-testid={`cell-${watchUser.id}-${day}`}
+                                  >
+                                    {value || "-"}
+                                  </div>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
