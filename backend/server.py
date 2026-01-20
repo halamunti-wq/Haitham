@@ -256,6 +256,32 @@ class AdminUserCreate(BaseModel):
     name: str
     phone: Optional[str] = None
     role: str = "worker"
+    watch_group: Optional[str] = None  # A, B, C, D, E, F, or ADMIN
+
+# Roster Grid Models
+class RosterGridCell(BaseModel):
+    user_id: str
+    day: int  # 1-31
+    value: str  # M, E, N, OFF, V, C
+
+class RosterGridData(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    year: int
+    month: int  # 1-12
+    user_id: str
+    user_name: str
+    watch_group: str  # A, B, C, D, E, F, ADMIN
+    shifts: dict = Field(default_factory=dict)  # {"1": "M", "2": "OFF", ...}
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class RosterGridUpdate(BaseModel):
+    year: int
+    month: int
+    cells: List[RosterGridCell]  # List of cells to update
+
+class UserWatchGroupUpdate(BaseModel):
+    watch_group: str  # A, B, C, D, E, F, ADMIN
 
 class ErrorUpdate(BaseModel):
     description: Optional[str] = None
@@ -1341,6 +1367,147 @@ async def delete_error(error_id: str, current_admin: User = Depends(get_current_
     return {"message": "Error deleted"}
 
 # Performance stats with graphs data
+# Roster Grid API Endpoints
+@api_router.get("/roster-grid/{year}/{month}")
+async def get_roster_grid(year: int, month: int, current_user: User = Depends(get_current_user)):
+    """Get roster grid data for a specific month/year"""
+    # Get all users with their watch groups
+    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    
+    # Get roster grid data for this month/year
+    grid_data = await db.roster_grid.find(
+        {"year": year, "month": month},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Create a map of user_id -> grid data
+    grid_map = {g["user_id"]: g for g in grid_data}
+    
+    # Build response with all users
+    result = []
+    for user in users:
+        watch_group = user.get("watch_group", "ADMIN" if user["role"] == "admin" else "A")
+        user_grid = grid_map.get(user["id"])
+        
+        if user_grid:
+            result.append({
+                "user_id": user["id"],
+                "user_name": user["name"],
+                "watch_group": user_grid.get("watch_group", watch_group),
+                "shifts": user_grid.get("shifts", {}),
+                "updated_at": user_grid.get("updated_at")
+            })
+        else:
+            # No data yet for this user/month, return empty shifts
+            result.append({
+                "user_id": user["id"],
+                "user_name": user["name"],
+                "watch_group": watch_group,
+                "shifts": {},
+                "updated_at": None
+            })
+    
+    return result
+
+@api_router.put("/roster-grid")
+async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Depends(get_current_admin)):
+    """Update roster grid cells (Admin only)"""
+    # Group cells by user_id
+    cells_by_user = {}
+    for cell in update.cells:
+        if cell.user_id not in cells_by_user:
+            cells_by_user[cell.user_id] = {}
+        cells_by_user[cell.user_id][str(cell.day)] = cell.value
+    
+    # Update each user's roster grid
+    for user_id, shifts in cells_by_user.items():
+        # Get user info
+        user = await db.users.find_one({"id": user_id}, {"_id": 0})
+        if not user:
+            continue
+        
+        watch_group = user.get("watch_group", "ADMIN" if user["role"] == "admin" else "A")
+        
+        # Check if record exists
+        existing = await db.roster_grid.find_one(
+            {"year": update.year, "month": update.month, "user_id": user_id},
+            {"_id": 0}
+        )
+        
+        if existing:
+            # Merge shifts
+            merged_shifts = {**existing.get("shifts", {}), **shifts}
+            await db.roster_grid.update_one(
+                {"year": update.year, "month": update.month, "user_id": user_id},
+                {"$set": {
+                    "shifts": merged_shifts,
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+        else:
+            # Create new record
+            doc = {
+                "id": str(uuid.uuid4()),
+                "year": update.year,
+                "month": update.month,
+                "user_id": user_id,
+                "user_name": user["name"],
+                "watch_group": watch_group,
+                "shifts": shifts,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.roster_grid.insert_one(doc)
+    
+    return {"message": "Roster grid updated successfully"}
+
+@api_router.put("/users/{user_id}/watch-group")
+async def update_user_watch_group(
+    user_id: str, 
+    update: UserWatchGroupUpdate, 
+    current_admin: User = Depends(get_current_admin)
+):
+    """Update a user's watch group (Admin only)"""
+    valid_groups = ["A", "B", "C", "D", "E", "F", "ADMIN"]
+    if update.watch_group.upper() not in valid_groups:
+        raise HTTPException(status_code=400, detail=f"Invalid watch group. Must be one of: {valid_groups}")
+    
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"watch_group": update.watch_group.upper()}}
+    )
+    
+    # Also update any existing roster grid entries
+    await db.roster_grid.update_many(
+        {"user_id": user_id},
+        {"$set": {"watch_group": update.watch_group.upper()}}
+    )
+    
+    return {"message": "Watch group updated successfully"}
+
+@api_router.get("/roster-grid/users-by-watch")
+async def get_users_by_watch_group(current_user: User = Depends(get_current_user)):
+    """Get all users organized by watch group"""
+    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    
+    # Organize by watch group
+    watch_groups = {"A": [], "B": [], "C": [], "D": [], "E": [], "F": [], "ADMIN": []}
+    
+    for user in users:
+        watch_group = user.get("watch_group")
+        if not watch_group:
+            # Default assignment based on role
+            watch_group = "ADMIN" if user["role"] == "admin" else "A"
+        
+        if watch_group in watch_groups:
+            watch_groups[watch_group].append({
+                "id": user["id"],
+                "name": user["name"],
+                "role": user["role"],
+                "watch_group": watch_group
+            })
+    
+    return watch_groups
+
 @api_router.get("/performance/stats/{user_id}")
 async def get_performance_stats(user_id: str, current_admin: User = Depends(get_current_admin)):
     # Get errors by month for the past year
