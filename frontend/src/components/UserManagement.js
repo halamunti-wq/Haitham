@@ -299,6 +299,46 @@ export default function UserManagement({ token, users, onUpdate }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Watch Group Assignment Dialog */}
+      <Dialog open={watchGroupDialog} onOpenChange={setWatchGroupDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="w-5 h-5" />
+              Assign Watch Group
+            </DialogTitle>
+            <DialogDescription>
+              Assign <strong>{selectedUser?.name}</strong> to a watch group for the roster.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Watch Group</Label>
+              <Select value={selectedWatchGroup} onValueChange={setSelectedWatchGroup}>
+                <SelectTrigger data-testid="watch-group-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {WATCH_GROUPS.map(group => (
+                    <SelectItem key={group} value={group}>
+                      {group === "ADMIN" ? "Admin" : `${group} Watch`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button variant="outline" onClick={() => setWatchGroupDialog(false)} disabled={loading}>
+              Cancel
+            </Button>
+            <Button onClick={handleUpdateWatchGroup} disabled={loading} data-testid="confirm-watch-group-btn">
+              {loading ? "Saving..." : "Save Watch Group"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
