@@ -1490,13 +1490,25 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
     for cell in update.cells:
         if cell.user_id not in cells_by_user:
             cells_by_user[cell.user_id] = {}
-        # Normalize value: "compensation" -> "C", etc.
-        stored_value = SHIFT_TYPE_TO_STORED.get(cell.value, cell.value)
+        
+        # Normalize value: trim spaces, handle case variations
+        raw_value = cell.value.strip() if cell.value else ""
+        
+        # Try exact match first, then case-insensitive lookup
+        stored_value = SHIFT_TYPE_TO_STORED.get(raw_value)
+        if stored_value is None:
+            # Try case variations
+            stored_value = SHIFT_TYPE_TO_STORED.get(raw_value.lower())
+        if stored_value is None:
+            stored_value = SHIFT_TYPE_TO_STORED.get(raw_value.upper())
+        if stored_value is None:
+            stored_value = raw_value  # Use as-is for validation
+        
         # Validate the shift type
         if stored_value not in VALID_SHIFT_TYPES:
             raise HTTPException(
                 status_code=400, 
-                detail=f"Invalid shift type: {cell.value}. Valid types: M, E, N, OFF, V, C (Compensation)"
+                detail=f"Invalid shift type: {cell.value}. Valid types: M, E, N, OFF, V (Vacation), C (Compensation)"
             )
         cells_by_user[cell.user_id][str(cell.day)] = stored_value
     
