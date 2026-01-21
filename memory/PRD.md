@@ -29,6 +29,38 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 21, 2026 - Roster Publishing System ✅
+**Feature: Publish roster by month to workers**
+
+**Backend:**
+- New `roster_publications` collection: id, month, year, published_by_user_id, published_by_name, published_at, status
+- New endpoints:
+  - `POST /api/roster/publish` (admin) - Publishes a month/year
+  - `POST /api/roster/unpublish` (admin) - Unpublishes a month/year
+  - `GET /api/roster/published?month=&year=` - Get publication status
+  - `GET /api/roster/published/list` - List all published months
+- Workers can only view roster data for published months
+- Admins can always view all months
+
+**Frontend:**
+- Admin view: "Publish to Workers" button (green) / "Unpublish" button
+- Worker view: "Not published yet" banner when month is unpublished
+- Publication status badge: "Published" (green) / "Not Published" (gray)
+- Published date and publisher name shown
+
+**Files Changed:**
+- `/app/backend/server.py`:
+  - Added `RosterPublication`, `RosterPublishRequest`, `RosterUnpublishRequest` models
+  - Added publication check in `GET /roster-grid/{year}/{month}`
+  - Added 4 new publication endpoints
+- `/app/frontend/src/components/RosterGrid.js`:
+  - Added publication state management
+  - Added publish/unpublish handlers
+  - Added publication status badge
+  - Added "Not published yet" alert for workers
+
+---
+
 ### January 21, 2026 - Extended Year Range + Semantic Storage ✅
 **Updates to Manual Roster Editor:**
 
