@@ -139,15 +139,16 @@ export default function RosterGrid({ user, token }) {
 
   // Get shift value for a user on a specific day
   const getShiftValue = (userId, day) => {
-    // Check pending changes first
+    // Check pending changes first (these are already in display format)
     const key = `${userId}-${day}`;
     if (pendingChanges[key] !== undefined) {
       return pendingChanges[key];
     }
     
-    // Then check grid data
+    // Then check grid data (convert from stored to display format)
     const userData = gridData.find(g => g.user_id === userId);
-    return userData?.shifts?.[String(day)] || "";
+    const storedValue = userData?.shifts?.[String(day)] || "";
+    return STORED_TO_DISPLAY[storedValue] || storedValue || "";
   };
 
   // Handle cell change
