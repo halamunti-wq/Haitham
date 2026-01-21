@@ -1525,7 +1525,7 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
         if stored_value not in VALID_SHIFT_TYPES:
             raise HTTPException(
                 status_code=400, 
-                detail=f"Invalid shift type: {cell.value}. Valid types: M, E, N, OFF, V (Vacation), C (Compensation)"
+                detail=f"Invalid shift type: {cell.value}. Valid types: M, E, N, OFF, vacation, compensation"
             )
         cells_by_user[cell.user_id][str(cell.day)] = stored_value
     
