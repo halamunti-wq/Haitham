@@ -198,8 +198,9 @@ export default function RosterGrid({ user, token }) {
     }
   };
 
-  // Years for selector
-  const years = [2024, 2025, 2026, 2027, 2028];
+  // Years for selector - current year through 2040
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 2040 - currentYear + 1 }, (_, i) => currentYear + i);
 
   // Check if there are pending changes
   const hasChanges = Object.keys(pendingChanges).length > 0;
