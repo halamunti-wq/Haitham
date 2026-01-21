@@ -29,52 +29,52 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
-### January 21, 2026 - Compensation & Vacation Full Word Display ✅
-**Feature: Full words in grid, compact codes in PDF/export**
+### January 21, 2026 - Extended Year Range + Semantic Storage ✅
+**Updates to Manual Roster Editor:**
 
-**Grid UI Display:**
-- `C` → displays as "Compensation" (red)
-- `V` → displays as "Vacation" (green)
-- Other codes (M, E, N, OFF) display as-is
+**1. Year Range Extended to 2040:**
+- Year dropdown now shows current year through 2040
+- Grid renders correctly for any year (correct days count, weekday labels)
+- API validates year range 2020-2040
 
-**PDF/Export Display:**
-- Compensation → "C"
-- Vacation → "V"
-- All codes remain compact for exports
+**2. UI Display - Single Letters in Cells:**
+- Grid cells show: M, E, N, OFF, V, C (single letters only)
+- Legend shows full words: "V - Vacation", "C - Compensation"
 
-**Backend Normalization:**
-- Accepts both codes and full words on input
-- Stores compact codes (C, V) in database
-- Case-insensitive, trims whitespace
+**3. Backend Storage - Semantic Strings:**
+- DB stores: "vacation", "compensation" (not single letters)
+- API returns semantic strings
+- Frontend maps: `vacation` → display `V`, `compensation` → display `C`
+- Backward compatible: old "V"/"C" data converted on read
 
 **Files Changed:**
 - `/app/backend/server.py`:
-  - Added `SHIFT_TYPE_CODES` mapping for PDF/export
-  - Extended `SHIFT_TYPE_TO_STORED` with all case variations
-  - Updated PUT endpoint with robust normalization
-  - Updated `/shift-types` endpoint with grid_display and pdf_code
+  - Updated `ShiftType` enum with semantic values
+  - Updated `VALID_SHIFT_TYPES` to include "vacation", "compensation"
+  - Added `normalize_shifts_for_response()` for legacy data conversion
+  - Added `SHIFT_TYPE_TO_DISPLAY` mapping
+  - Added year validation (2020-2040) to GET/PUT endpoints
+  - Updated shift-types endpoint with stored_value, display_letter, pdf_code
+  
 - `/app/frontend/src/components/RosterGrid.js`:
-  - Added `SHIFT_CODES` for compact display
-  - Updated `SHIFT_DISPLAY` to show "Vacation" for V
-  - Updated `SHIFT_LABELS` for legend
+  - Added `STORED_TO_DISPLAY` mapping (backend → UI)
+  - Added `DISPLAY_TO_STORED` mapping (UI → backend)
+  - Updated `SHIFT_DISPLAY` to show single letters in cells
+  - Updated `SHIFT_LABELS` for legend with full words
+  - Extended years array: `currentYear` through 2040
 
-**API Payload Example:**
+**API Example:**
 ```json
-// Request - accepts both codes and words
-{"year": 2026, "month": 1, "cells": [
-  {"user_id": "...", "day": 15, "value": "C"},
-  {"user_id": "...", "day": 16, "value": "Compensation"},
-  {"user_id": "...", "day": 20, "value": "V"},
-  {"user_id": "...", "day": 21, "value": "Vacation"}
-]}
+// PUT Request - Frontend sends display value, converted to semantic
+{"year":2040,"month":12,"cells":[{"user_id":"...","day":25,"value":"vacation"}]}
 
-// Response - always returns codes
-{"shifts": {"15": "C", "16": "C", "20": "V", "21": "V"}}
+// GET Response - API returns semantic strings
+{"shifts":{"25":"vacation"}}  // Frontend displays as "V"
 ```
 
 ---
 
-### January 20, 2026 - Editable Roster Grid Feature ✅
+### Previous: Compensation & Vacation Full Word Display
 **New Feature: Manual Roster Editor**
 - Month selector (Jan-Dec) + Year selector (2024-2028)
 - Table/grid layout: Rows = users grouped by Watch A-F + Admin, Columns = days 1-31
