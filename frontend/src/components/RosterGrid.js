@@ -10,50 +10,68 @@ import { toast } from "sonner";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Shift type colors - stored value as key
+// Backend stores semantic strings, frontend maps to display
+// Backend values: "M", "E", "N", "OFF", "vacation", "compensation"
+// Display values: "M", "E", "N", "OFF", "V", "C"
+
+// Map backend stored value to display letter
+const STORED_TO_DISPLAY = {
+  M: "M",
+  E: "E",
+  N: "N",
+  OFF: "OFF",
+  vacation: "V",       // Backend "vacation" -> Display "V"
+  compensation: "C",   // Backend "compensation" -> Display "C"
+  // Backward compat for old data
+  V: "V",
+  C: "C",
+  "": "-"
+};
+
+// Map display letter to backend stored value (for saving)
+const DISPLAY_TO_STORED = {
+  M: "M",
+  E: "E",
+  N: "N",
+  OFF: "OFF",
+  V: "vacation",         // Display "V" -> Store "vacation"
+  C: "compensation",     // Display "C" -> Store "compensation"
+  "": ""
+};
+
+// Shift type colors - keyed by DISPLAY value
 const SHIFT_COLORS = {
   M: "bg-blue-500 text-white",       // Morning
   E: "bg-orange-500 text-white",     // Evening
   N: "bg-purple-700 text-white",     // Night
   OFF: "bg-gray-400 text-white",     // Off
   V: "bg-green-500 text-white",      // Vacation
-  C: "bg-red-500 text-white",        // Compensation (stored as C)
+  C: "bg-red-500 text-white",        // Compensation
   "": "bg-gray-100 text-gray-400"    // Empty
 };
 
-// Stored values for dropdown
+// Display values for dropdown (what user selects)
 const SHIFT_OPTIONS = ["M", "E", "N", "OFF", "V", "C", ""];
 
-// Display labels - what to show in the UI GRID (full words)
+// Cell display - SINGLE LETTERS only
 const SHIFT_DISPLAY = {
   M: "M",
   E: "E",
   N: "N",
   OFF: "OFF",
-  V: "Vacation",      // Display "Vacation" instead of "V" in grid
-  C: "Compensation",  // Display "Compensation" instead of "C" in grid
+  V: "V",    // Show "V" in cell (not "Vacation")
+  C: "C",    // Show "C" in cell (not "Compensation")
   "": "-"
 };
 
-// Compact codes for PDF/export/compact views
-const SHIFT_CODES = {
-  M: "M",
-  E: "E",
-  N: "N",
-  OFF: "OFF",
-  V: "V",             // Keep "V" for PDF/export
-  C: "C",             // Keep "C" for PDF/export
-  "": "-"
-};
-
-// Full labels for legend (grid view - show full words)
+// Legend labels - user-friendly full words
 const SHIFT_LABELS = {
   M: "M - Morning",
   E: "E - Evening",
   N: "N - Night",
   OFF: "OFF - Off",
-  V: "Vacation",      // Full word in legend
-  C: "Compensation"   // Full word in legend
+  V: "V - Vacation",       // Full word in legend
+  C: "C - Compensation"    // Full word in legend
 };
 
 const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F", "ADMIN"];
