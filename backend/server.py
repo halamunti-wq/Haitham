@@ -298,7 +298,11 @@ class AdminUserCreate(BaseModel):
 class RosterGridCell(BaseModel):
     user_id: str
     day: int  # 1-31
-    value: str  # M, E, N, OFF, V, C
+    value: str  # M, E, N, OFF, V, C (or "compensation" which maps to "C")
+    
+    def get_stored_value(self) -> str:
+        """Convert API value to stored DB value"""
+        return SHIFT_TYPE_TO_STORED.get(self.value, self.value)
 
 class RosterGridData(BaseModel):
     model_config = ConfigDict(extra="ignore")
