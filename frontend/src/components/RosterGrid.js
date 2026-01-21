@@ -24,25 +24,36 @@ const SHIFT_COLORS = {
 // Stored values for dropdown
 const SHIFT_OPTIONS = ["M", "E", "N", "OFF", "V", "C", ""];
 
-// Display labels - what to show in the UI
+// Display labels - what to show in the UI GRID (full words)
 const SHIFT_DISPLAY = {
   M: "M",
   E: "E",
   N: "N",
   OFF: "OFF",
-  V: "V",
-  C: "Compensation",  // Display "Compensation" instead of "C"
+  V: "Vacation",      // Display "Vacation" instead of "V" in grid
+  C: "Compensation",  // Display "Compensation" instead of "C" in grid
   "": "-"
 };
 
-// Full labels for legend
+// Compact codes for PDF/export/compact views
+const SHIFT_CODES = {
+  M: "M",
+  E: "E",
+  N: "N",
+  OFF: "OFF",
+  V: "V",             // Keep "V" for PDF/export
+  C: "C",             // Keep "C" for PDF/export
+  "": "-"
+};
+
+// Full labels for legend (grid view - show full words)
 const SHIFT_LABELS = {
   M: "M - Morning",
   E: "E - Evening",
   N: "N - Night",
   OFF: "OFF - Off",
-  V: "V - Vacation",
-  C: "Compensation"  // Changed from "C - Call" to "Compensation"
+  V: "Vacation",      // Full word in legend
+  C: "Compensation"   // Full word in legend
 };
 
 const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F", "ADMIN"];
