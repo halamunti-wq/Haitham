@@ -177,7 +177,7 @@ export default function RosterGrid({ user, token }) {
         return {
           user_id: userId,
           day: parseInt(day),
-          value: value
+          value: DISPLAY_TO_STORED[value] || value  // Convert display to stored format
         };
       });
 
