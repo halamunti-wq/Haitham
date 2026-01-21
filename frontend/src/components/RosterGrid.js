@@ -168,7 +168,8 @@ export default function RosterGrid({ user, token }) {
       fetchGridData(); // Refresh to get updated publication status
     } catch (error) {
       console.error("Error publishing roster:", error);
-      toast.error("Failed to publish roster");
+      const errorMsg = error.response?.data?.detail || "Failed to publish roster";
+      toast.error(errorMsg);
     } finally {
       setPublishing(false);
     }
@@ -186,7 +187,8 @@ export default function RosterGrid({ user, token }) {
       fetchGridData(); // Refresh to get updated publication status
     } catch (error) {
       console.error("Error unpublishing roster:", error);
-      toast.error("Failed to unpublish roster");
+      const errorMsg = error.response?.data?.detail || "Failed to unpublish roster";
+      toast.error(errorMsg);
     } finally {
       setPublishing(false);
     }
