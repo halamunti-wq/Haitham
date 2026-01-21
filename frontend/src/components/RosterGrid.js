@@ -251,12 +251,7 @@ export default function RosterGrid({ user, token }) {
               key={shift} 
               className={`${SHIFT_COLORS[shift]} text-xs`}
             >
-              {shift === "M" && "M - Morning"}
-              {shift === "E" && "E - Evening"}
-              {shift === "N" && "N - Night"}
-              {shift === "OFF" && "OFF - Off"}
-              {shift === "V" && "V - Vacation"}
-              {shift === "C" && "C - Call"}
+              {SHIFT_LABELS[shift]}
             </Badge>
           ))}
         </div>
