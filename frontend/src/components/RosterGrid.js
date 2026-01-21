@@ -316,6 +316,7 @@ export default function RosterGrid({ user, token }) {
                           {days.map(day => {
                             const value = getShiftValue(watchUser.id, day);
                             const isPending = pendingChanges[`${watchUser.id}-${day}`] !== undefined;
+                            const displayValue = SHIFT_DISPLAY[value] || value || "-";
                             
                             return (
                               <td 
@@ -331,7 +332,7 @@ export default function RosterGrid({ user, token }) {
                                   >
                                     <option value="">-</option>
                                     {SHIFT_OPTIONS.filter(s => s !== "").map(opt => (
-                                      <option key={opt} value={opt}>{opt}</option>
+                                      <option key={opt} value={opt}>{SHIFT_DISPLAY[opt]}</option>
                                     ))}
                                   </select>
                                 ) : (
@@ -339,7 +340,7 @@ export default function RosterGrid({ user, token }) {
                                     className={`w-full h-8 flex items-center justify-center text-xs font-bold ${SHIFT_COLORS[value] || SHIFT_COLORS[""]}`}
                                     data-testid={`cell-${watchUser.id}-${day}`}
                                   >
-                                    {value || "-"}
+                                    {displayValue}
                                   </div>
                                 )}
                               </td>
