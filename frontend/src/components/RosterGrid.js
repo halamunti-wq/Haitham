@@ -90,7 +90,10 @@ export default function RosterGrid({ user, token }) {
   const [usersByWatch, setUsersByWatch] = useState({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [pendingChanges, setPendingChanges] = useState({});
+  const [isPublished, setIsPublished] = useState(false);
+  const [publicationInfo, setPublicationInfo] = useState(null);
   
   const isAdmin = user.role === "admin";
 
@@ -122,7 +125,19 @@ export default function RosterGrid({ user, token }) {
         axios.get(`${API}/roster-grid/users-by-watch`, config)
       ]);
       
-      setGridData(gridResponse.data);
+      // Handle new response format with publication info
+      const data = gridResponse.data;
+      if (data.roster_data !== undefined) {
+        // New format with publication info
+        setGridData(data.roster_data);
+        setIsPublished(data.is_published);
+        setPublicationInfo(data.publication);
+      } else {
+        // Legacy format (array directly)
+        setGridData(data);
+        setIsPublished(true);
+        setPublicationInfo(null);
+      }
       setUsersByWatch(watchResponse.data);
     } catch (error) {
       console.error("Error fetching roster grid:", error);
@@ -136,6 +151,42 @@ export default function RosterGrid({ user, token }) {
     fetchGridData();
     setPendingChanges({}); // Clear pending changes when month/year changes
   }, [fetchGridData]);
+
+  // Publish roster
+  const handlePublish = async () => {
+    setPublishing(true);
+    try {
+      await axios.post(`${API}/roster/publish`, {
+        month: selectedMonth,
+        year: selectedYear
+      }, config);
+      toast.success(`Published ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`);
+      fetchGridData(); // Refresh to get updated publication status
+    } catch (error) {
+      console.error("Error publishing roster:", error);
+      toast.error("Failed to publish roster");
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  // Unpublish roster
+  const handleUnpublish = async () => {
+    setPublishing(true);
+    try {
+      await axios.post(`${API}/roster/unpublish`, {
+        month: selectedMonth,
+        year: selectedYear
+      }, config);
+      toast.success(`Unpublished ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}`);
+      fetchGridData(); // Refresh to get updated publication status
+    } catch (error) {
+      console.error("Error unpublishing roster:", error);
+      toast.error("Failed to unpublish roster");
+    } finally {
+      setPublishing(false);
+    }
+  };
 
   // Get shift value for a user on a specific day
   const getShiftValue = (userId, day) => {
