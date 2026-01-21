@@ -1456,11 +1456,33 @@ async def delete_error(error_id: str, current_admin: User = Depends(get_current_
     await db.errors.delete_one({"id": error_id})
     return {"message": "Error deleted"}
 
+# Helper to convert legacy codes to semantic strings
+def normalize_shifts_for_response(shifts: dict) -> dict:
+    """Convert legacy codes (V, C) to semantic strings (vacation, compensation)"""
+    if not shifts:
+        return {}
+    normalized = {}
+    for day, value in shifts.items():
+        # Convert legacy single-letter codes to semantic strings
+        if value == "V":
+            normalized[day] = "vacation"
+        elif value == "C":
+            normalized[day] = "compensation"
+        else:
+            normalized[day] = value
+    return normalized
+
 # Performance stats with graphs data
 # Roster Grid API Endpoints
 @api_router.get("/roster-grid/{year}/{month}")
 async def get_roster_grid(year: int, month: int, current_user: User = Depends(get_current_user)):
     """Get roster grid data for a specific month/year"""
+    # Validate year range (support up to 2040)
+    if year < 2020 or year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if month < 1 or month > 12:
+        raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
+    
     # Get all users with their watch groups
     users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
     
@@ -1480,11 +1502,13 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
         user_grid = grid_map.get(user["id"])
         
         if user_grid:
+            # Normalize shifts to use semantic strings
+            normalized_shifts = normalize_shifts_for_response(user_grid.get("shifts", {}))
             result.append({
                 "user_id": user["id"],
                 "user_name": user["name"],
                 "watch_group": user_grid.get("watch_group", watch_group),
-                "shifts": user_grid.get("shifts", {}),
+                "shifts": normalized_shifts,
                 "updated_at": user_grid.get("updated_at")
             })
         else:
