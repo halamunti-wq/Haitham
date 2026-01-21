@@ -1714,6 +1714,107 @@ async def get_shift_types():
         "stored_values": list(VALID_SHIFT_TYPES - {""})
     }
 
+# Roster Publication Endpoints
+@api_router.post("/roster/publish")
+async def publish_roster(req: RosterPublishRequest, current_admin: User = Depends(get_current_admin)):
+    """Publish a roster month for workers to view (Admin only)"""
+    # Validate
+    if req.year < 2020 or req.year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if req.month < 1 or req.month > 12:
+        raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
+    
+    # Upsert publication record
+    now = datetime.now(timezone.utc)
+    pub_doc = {
+        "month": req.month,
+        "year": req.year,
+        "published_by_user_id": current_admin.id,
+        "published_by_name": current_admin.name,
+        "published_at": now.isoformat(),
+        "status": "published",
+        "unpublished_reason": None
+    }
+    
+    # Check if record exists
+    existing = await db.roster_publications.find_one(
+        {"year": req.year, "month": req.month},
+        {"_id": 0}
+    )
+    
+    if existing:
+        await db.roster_publications.update_one(
+            {"year": req.year, "month": req.month},
+            {"$set": pub_doc}
+        )
+    else:
+        pub_doc["id"] = str(uuid.uuid4())
+        await db.roster_publications.insert_one(pub_doc)
+    
+    return {
+        "message": f"Roster for {req.month}/{req.year} published successfully",
+        "publication": pub_doc
+    }
+
+@api_router.post("/roster/unpublish")
+async def unpublish_roster(req: RosterUnpublishRequest, current_admin: User = Depends(get_current_admin)):
+    """Unpublish a roster month (Admin only)"""
+    # Validate
+    if req.year < 2020 or req.year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if req.month < 1 or req.month > 12:
+        raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
+    
+    # Check if record exists
+    existing = await db.roster_publications.find_one(
+        {"year": req.year, "month": req.month},
+        {"_id": 0}
+    )
+    
+    if not existing:
+        raise HTTPException(status_code=404, detail="Publication record not found")
+    
+    # Update to unpublished
+    await db.roster_publications.update_one(
+        {"year": req.year, "month": req.month},
+        {"$set": {
+            "status": "unpublished",
+            "unpublished_reason": req.reason,
+            "unpublished_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return {"message": f"Roster for {req.month}/{req.year} unpublished"}
+
+@api_router.get("/roster/published")
+async def get_publication_status(month: int, year: int, current_user: User = Depends(get_current_user)):
+    """Get publication status for a specific month/year"""
+    pub = await db.roster_publications.find_one(
+        {"year": year, "month": month},
+        {"_id": 0}
+    )
+    
+    if not pub:
+        return {
+            "is_published": False,
+            "publication": None
+        }
+    
+    return {
+        "is_published": pub.get("status") == "published",
+        "publication": pub
+    }
+
+@api_router.get("/roster/published/list")
+async def list_published_rosters(current_user: User = Depends(get_current_user)):
+    """List all published roster months"""
+    publications = await db.roster_publications.find(
+        {"status": "published"},
+        {"_id": 0}
+    ).sort([("year", -1), ("month", -1)]).to_list(100)
+    
+    return publications
+
 @api_router.get("/performance/stats/{user_id}")
 async def get_performance_stats(user_id: str, current_admin: User = Depends(get_current_admin)):
     # Get errors by month for the past year
