@@ -1623,14 +1623,14 @@ async def get_shift_types():
     """Get all valid shift types with their display names and codes"""
     return {
         "shift_types": [
-            {"value": "M", "label": "Morning", "grid_display": "M", "pdf_code": "M"},
-            {"value": "E", "label": "Evening", "grid_display": "E", "pdf_code": "E"},
-            {"value": "N", "label": "Night", "grid_display": "N", "pdf_code": "N"},
-            {"value": "OFF", "label": "Off", "grid_display": "OFF", "pdf_code": "OFF"},
-            {"value": "V", "label": "Vacation", "grid_display": "Vacation", "pdf_code": "V"},
-            {"value": "C", "label": "Compensation", "grid_display": "Compensation", "pdf_code": "C"},
+            {"stored_value": "M", "label": "Morning", "display_letter": "M", "pdf_code": "M"},
+            {"stored_value": "E", "label": "Evening", "display_letter": "E", "pdf_code": "E"},
+            {"stored_value": "N", "label": "Night", "display_letter": "N", "pdf_code": "N"},
+            {"stored_value": "OFF", "label": "Off", "display_letter": "OFF", "pdf_code": "OFF"},
+            {"stored_value": "vacation", "label": "Vacation", "display_letter": "V", "pdf_code": "V"},
+            {"stored_value": "compensation", "label": "Compensation", "display_letter": "C", "pdf_code": "C"},
         ],
-        "display_map": SHIFT_TYPE_DISPLAY,
+        "display_map": SHIFT_TYPE_TO_DISPLAY,
         "code_map": SHIFT_TYPE_CODES,
         "stored_values": list(VALID_SHIFT_TYPES - {""})
     }
