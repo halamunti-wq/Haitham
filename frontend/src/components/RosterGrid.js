@@ -226,13 +226,23 @@ export default function RosterGrid({ user, token }) {
 
     setSaving(true);
     try {
-      // Convert pending changes to cells array
+      // Convert pending changes to cells array with proper normalization
       const cells = Object.entries(pendingChanges).map(([key, value]) => {
         const [userId, day] = key.split("-");
+        // Normalize value: "-", null, undefined -> "" (empty string)
+        let normalizedValue = value;
+        if (value === "-" || value === null || value === undefined) {
+          normalizedValue = "";
+        }
+        // Convert display value to stored format
+        const storedValue = DISPLAY_TO_STORED[normalizedValue] !== undefined 
+          ? DISPLAY_TO_STORED[normalizedValue] 
+          : normalizedValue;
+        
         return {
           user_id: userId,
           day: parseInt(day),
-          value: DISPLAY_TO_STORED[value] || value  // Convert display to stored format
+          value: storedValue
         };
       });
 
@@ -247,7 +257,9 @@ export default function RosterGrid({ user, token }) {
       fetchGridData(); // Refresh data
     } catch (error) {
       console.error("Error saving roster grid:", error);
-      toast.error("Failed to save changes");
+      // Show backend error message if available
+      const errorMsg = error.response?.data?.detail || "Failed to save changes";
+      toast.error(errorMsg);
     } finally {
       setSaving(false);
     }
