@@ -1457,12 +1457,20 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
 @api_router.put("/roster-grid")
 async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Depends(get_current_admin)):
     """Update roster grid cells (Admin only)"""
-    # Group cells by user_id
+    # Group cells by user_id and normalize values
     cells_by_user = {}
     for cell in update.cells:
         if cell.user_id not in cells_by_user:
             cells_by_user[cell.user_id] = {}
-        cells_by_user[cell.user_id][str(cell.day)] = cell.value
+        # Normalize value: "compensation" -> "C", etc.
+        stored_value = SHIFT_TYPE_TO_STORED.get(cell.value, cell.value)
+        # Validate the shift type
+        if stored_value not in VALID_SHIFT_TYPES:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Invalid shift type: {cell.value}. Valid types: M, E, N, OFF, V, C (Compensation)"
+            )
+        cells_by_user[cell.user_id][str(cell.day)] = stored_value
     
     # Update each user's roster grid
     for user_id, shifts in cells_by_user.items():
