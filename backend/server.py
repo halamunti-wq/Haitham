@@ -1504,6 +1504,29 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
     if month < 1 or month > 12:
         raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
     
+    # Check publication status for workers (admins can always view)
+    is_published = True
+    publication_info = None
+    
+    if current_user.role != "admin":
+        pub = await db.roster_publications.find_one(
+            {"year": year, "month": month},
+            {"_id": 0}
+        )
+        if not pub or pub.get("status") != "published":
+            is_published = False
+        else:
+            publication_info = pub
+    else:
+        # Admin can still see publication info
+        pub = await db.roster_publications.find_one(
+            {"year": year, "month": month},
+            {"_id": 0}
+        )
+        if pub:
+            publication_info = pub
+            is_published = pub.get("status") == "published"
+    
     # Get all users with their watch groups
     users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
     
@@ -1517,7 +1540,7 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
     grid_map = {g["user_id"]: g for g in grid_data}
     
     # Build response with all users
-    result = []
+    roster_data = []
     for user in users:
         watch_group = user.get("watch_group", "ADMIN" if user["role"] == "admin" else "A")
         user_grid = grid_map.get(user["id"])
@@ -1525,7 +1548,7 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
         if user_grid:
             # Normalize shifts to use semantic strings
             normalized_shifts = normalize_shifts_for_response(user_grid.get("shifts", {}))
-            result.append({
+            roster_data.append({
                 "user_id": user["id"],
                 "user_name": user["name"],
                 "watch_group": user_grid.get("watch_group", watch_group),
@@ -1534,7 +1557,7 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
             })
         else:
             # No data yet for this user/month, return empty shifts
-            result.append({
+            roster_data.append({
                 "user_id": user["id"],
                 "user_name": user["name"],
                 "watch_group": watch_group,
@@ -1542,7 +1565,12 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
                 "updated_at": None
             })
     
-    return result
+    # Return with publication status
+    return {
+        "is_published": is_published,
+        "publication": publication_info,
+        "roster_data": roster_data if (is_published or current_user.role == "admin") else []
+    }
 
 @api_router.put("/roster-grid")
 async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Depends(get_current_admin)):
