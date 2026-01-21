@@ -403,6 +403,14 @@ export default function RosterGrid({ user, token }) {
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
             <span className="ml-2">Loading roster...</span>
           </div>
+        ) : !isPublished && !isAdmin ? (
+          /* Not published banner for workers */
+          <Alert variant="default" className="border-yellow-500 bg-yellow-50 dark:bg-yellow-950">
+            <AlertTriangle className="h-4 w-4 text-yellow-600" />
+            <AlertDescription className="text-yellow-800 dark:text-yellow-200">
+              <strong>Not published yet.</strong> The roster for {MONTH_NAMES[selectedMonth - 1]} {selectedYear} has not been published by the administrator. Please check back later.
+            </AlertDescription>
+          </Alert>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm" data-testid="roster-grid-table">
