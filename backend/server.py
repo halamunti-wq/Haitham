@@ -1591,17 +1591,18 @@ async def get_users_by_watch_group(current_user: User = Depends(get_current_user
 
 @api_router.get("/roster-grid/shift-types")
 async def get_shift_types():
-    """Get all valid shift types with their display names"""
+    """Get all valid shift types with their display names and codes"""
     return {
         "shift_types": [
-            {"value": "M", "label": "Morning", "display": "M"},
-            {"value": "E", "label": "Evening", "display": "E"},
-            {"value": "N", "label": "Night", "display": "N"},
-            {"value": "OFF", "label": "Off", "display": "OFF"},
-            {"value": "V", "label": "Vacation", "display": "V"},
-            {"value": "C", "label": "Compensation", "display": "Compensation"},  # C displays as Compensation
+            {"value": "M", "label": "Morning", "grid_display": "M", "pdf_code": "M"},
+            {"value": "E", "label": "Evening", "grid_display": "E", "pdf_code": "E"},
+            {"value": "N", "label": "Night", "grid_display": "N", "pdf_code": "N"},
+            {"value": "OFF", "label": "Off", "grid_display": "OFF", "pdf_code": "OFF"},
+            {"value": "V", "label": "Vacation", "grid_display": "Vacation", "pdf_code": "V"},
+            {"value": "C", "label": "Compensation", "grid_display": "Compensation", "pdf_code": "C"},
         ],
         "display_map": SHIFT_TYPE_DISPLAY,
+        "code_map": SHIFT_TYPE_CODES,
         "stored_values": list(VALID_SHIFT_TYPES - {""})
     }
 
