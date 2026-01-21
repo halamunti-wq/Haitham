@@ -1726,15 +1726,6 @@ async def publish_roster(req: RosterPublishRequest, current_admin: User = Depend
     
     # Upsert publication record
     now = datetime.now(timezone.utc)
-    pub_doc = {
-        "month": req.month,
-        "year": req.year,
-        "published_by_user_id": current_admin.id,
-        "published_by_name": current_admin.name,
-        "published_at": now.isoformat(),
-        "status": "published",
-        "unpublished_reason": None
-    }
     
     # Check if record exists
     existing = await db.roster_publications.find_one(
@@ -1743,13 +1734,37 @@ async def publish_roster(req: RosterPublishRequest, current_admin: User = Depend
     )
     
     if existing:
+        # Update existing record
         await db.roster_publications.update_one(
             {"year": req.year, "month": req.month},
-            {"$set": pub_doc}
+            {"$set": {
+                "published_by_user_id": current_admin.id,
+                "published_by_name": current_admin.name,
+                "published_at": now.isoformat(),
+                "status": "published",
+                "unpublished_reason": None
+            }}
+        )
+        # Fetch updated record
+        pub_doc = await db.roster_publications.find_one(
+            {"year": req.year, "month": req.month},
+            {"_id": 0}
         )
     else:
-        pub_doc["id"] = str(uuid.uuid4())
+        # Create new record
+        pub_doc = {
+            "id": str(uuid.uuid4()),
+            "month": req.month,
+            "year": req.year,
+            "published_by_user_id": current_admin.id,
+            "published_by_name": current_admin.name,
+            "published_at": now.isoformat(),
+            "status": "published",
+            "unpublished_reason": None
+        }
         await db.roster_publications.insert_one(pub_doc)
+        # Remove _id that MongoDB adds
+        pub_doc.pop("_id", None)
     
     return {
         "message": f"Roster for {req.month}/{req.year} published successfully",
