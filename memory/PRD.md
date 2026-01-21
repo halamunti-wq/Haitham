@@ -29,24 +29,26 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
-### January 21, 2026 - Roster Publishing System ✅
+### January 21, 2026 - Roster Publishing System (Fixed) ✅
 **Feature: Publish roster by month to workers**
 
 **Backend:**
-- New `roster_publications` collection: id, month, year, published_by_user_id, published_by_name, published_at, status
-- New endpoints:
+- `roster_publications` collection: id, month, year, published_by_user_id, published_by_name, published_at, status
+- Endpoints:
   - `POST /api/roster/publish` (admin) - Publishes a month/year
   - `POST /api/roster/unpublish` (admin) - Unpublishes a month/year
   - `GET /api/roster/published?month=&year=` - Get publication status
   - `GET /api/roster/published/list` - List all published months
-- Workers can only view roster data for published months
-- Admins can always view all months
+- Workers can only view roster data for published months (empty data for unpublished)
+- Fixed: `is_published` now correctly returns `false` when no publication record exists
 
 **Frontend:**
 - Admin view: "Publish to Workers" button (green) / "Unpublish" button
 - Worker view: "Not published yet" banner when month is unpublished
 - Publication status badge: "Published" (green) / "Not Published" (gray)
 - Published date and publisher name shown
+- Fixed: Save properly normalizes empty cells (dash → empty string)
+- Fixed: Better error handling shows backend error messages in toasts
 
 **Files Changed:**
 - `/app/backend/server.py`:
