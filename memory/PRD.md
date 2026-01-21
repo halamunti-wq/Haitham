@@ -29,18 +29,48 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
-### January 21, 2026 - Compensation Shift Type ✅
-**Feature: First-class Compensation shift type**
-- "C" stored in DB but displays as "Compensation" in UI
-- Legend shows "Compensation" (red badge) instead of "C - Call"
-- Grid cells show full "Compensation" text (or truncated in narrow cells)
-- Backend validates and accepts both "C" and "compensation" as input
-- New endpoint: `GET /api/roster-grid/shift-types` returns metadata
-- Backward compatible: existing "C" values render as "Compensation"
+### January 21, 2026 - Compensation & Vacation Full Word Display ✅
+**Feature: Full words in grid, compact codes in PDF/export**
+
+**Grid UI Display:**
+- `C` → displays as "Compensation" (red)
+- `V` → displays as "Vacation" (green)
+- Other codes (M, E, N, OFF) display as-is
+
+**PDF/Export Display:**
+- Compensation → "C"
+- Vacation → "V"
+- All codes remain compact for exports
+
+**Backend Normalization:**
+- Accepts both codes and full words on input
+- Stores compact codes (C, V) in database
+- Case-insensitive, trims whitespace
 
 **Files Changed:**
-- `/app/backend/server.py` - Added ShiftType enum, validation, SHIFT_TYPE_DISPLAY mapping, shift-types endpoint
-- `/app/frontend/src/components/RosterGrid.js` - Added SHIFT_DISPLAY, SHIFT_LABELS mappings
+- `/app/backend/server.py`:
+  - Added `SHIFT_TYPE_CODES` mapping for PDF/export
+  - Extended `SHIFT_TYPE_TO_STORED` with all case variations
+  - Updated PUT endpoint with robust normalization
+  - Updated `/shift-types` endpoint with grid_display and pdf_code
+- `/app/frontend/src/components/RosterGrid.js`:
+  - Added `SHIFT_CODES` for compact display
+  - Updated `SHIFT_DISPLAY` to show "Vacation" for V
+  - Updated `SHIFT_LABELS` for legend
+
+**API Payload Example:**
+```json
+// Request - accepts both codes and words
+{"year": 2026, "month": 1, "cells": [
+  {"user_id": "...", "day": 15, "value": "C"},
+  {"user_id": "...", "day": 16, "value": "Compensation"},
+  {"user_id": "...", "day": 20, "value": "V"},
+  {"user_id": "...", "day": 21, "value": "Vacation"}
+]}
+
+// Response - always returns codes
+{"shifts": {"15": "C", "16": "C", "20": "V", "21": "V"}}
+```
 
 ---
 
