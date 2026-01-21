@@ -323,7 +323,64 @@ export default function RosterGrid({ user, token }) {
                 {saving ? "Saving..." : `Save ${hasChanges ? `(${Object.keys(pendingChanges).length})` : ""}`}
               </Button>
             )}
+
+            {/* Publish/Unpublish Button (Admin only) */}
+            {isAdmin && (
+              isPublished ? (
+                <Button 
+                  variant="outline"
+                  onClick={handleUnpublish} 
+                  disabled={publishing}
+                  data-testid="unpublish-roster-btn"
+                >
+                  {publishing ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <EyeOff className="w-4 h-4 mr-2" />
+                  )}
+                  Unpublish
+                </Button>
+              ) : (
+                <Button 
+                  variant="default"
+                  onClick={handlePublish} 
+                  disabled={publishing}
+                  data-testid="publish-roster-btn"
+                  className="bg-green-600 hover:bg-green-700"
+                >
+                  {publishing ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 mr-2" />
+                  )}
+                  Publish to Workers
+                </Button>
+              )
+            )}
           </div>
+        </div>
+
+        {/* Publication Status Banner */}
+        <div className="flex items-center gap-2 mt-3">
+          {isPublished ? (
+            <Badge variant="default" className="bg-green-600 flex items-center gap-1">
+              <CheckCircle className="w-3 h-3" />
+              Published
+            </Badge>
+          ) : (
+            <Badge variant="secondary" className="flex items-center gap-1">
+              <Clock className="w-3 h-3" />
+              Not Published
+            </Badge>
+          )}
+          {publicationInfo && publicationInfo.published_at && (
+            <span className="text-xs text-muted-foreground">
+              {isPublished 
+                ? `Published on ${new Date(publicationInfo.published_at).toLocaleDateString()} by ${publicationInfo.published_by_name}`
+                : `Last published: ${new Date(publicationInfo.published_at).toLocaleDateString()}`
+              }
+            </span>
+          )}
         </div>
 
         {/* Legend */}
