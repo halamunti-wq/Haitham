@@ -1505,27 +1505,22 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
         raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
     
     # Check publication status for workers (admins can always view)
-    is_published = True
+    is_published = False  # Default to not published
     publication_info = None
     
-    if current_user.role != "admin":
-        pub = await db.roster_publications.find_one(
-            {"year": year, "month": month},
-            {"_id": 0}
-        )
-        if not pub or pub.get("status") != "published":
-            is_published = False
-        else:
-            publication_info = pub
-    else:
-        # Admin can still see publication info
-        pub = await db.roster_publications.find_one(
-            {"year": year, "month": month},
-            {"_id": 0}
-        )
-        if pub:
-            publication_info = pub
-            is_published = pub.get("status") == "published"
+    pub = await db.roster_publications.find_one(
+        {"year": year, "month": month},
+        {"_id": 0}
+    )
+    
+    if pub:
+        publication_info = pub
+        is_published = pub.get("status") == "published"
+    
+    # For workers, if not published, they can't see data
+    if current_user.role != "admin" and not is_published:
+        # Worker trying to access unpublished month
+        pass  # is_published stays False, roster_data will be empty
     
     # Get all users with their watch groups
     users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
