@@ -14,26 +14,42 @@ from enum import Enum
 import uuid
 from datetime import datetime, timezone, timedelta
 
-# Shift Type Enum - canonical values stored in DB
+# Shift Type Enum - canonical values stored in DB (semantic strings)
 class ShiftType(str, Enum):
     MORNING = "M"
     EVENING = "E"
     NIGHT = "N"
     OFF = "OFF"
-    VACATION = "V"        # Stored as "V" in DB, displayed as "Vacation"
-    COMPENSATION = "C"    # Stored as "C" in DB, displayed as "Compensation"
+    VACATION = "vacation"           # Stored as "vacation" in DB
+    COMPENSATION = "compensation"   # Stored as "compensation" in DB
 
-# Valid shift type values for validation (stored codes)
-VALID_SHIFT_TYPES = {"M", "E", "N", "OFF", "V", "C", ""}
+# Valid shift type values for validation (what we store in DB)
+VALID_SHIFT_TYPES = {"M", "E", "N", "OFF", "vacation", "compensation", ""}
 
-# Mapping from stored value to display name (for API responses)
+# Legacy codes for backward compatibility (old data might have these)
+LEGACY_CODES = {"V": "vacation", "C": "compensation"}
+
+# Mapping from stored value to display letter (for UI)
+SHIFT_TYPE_TO_DISPLAY = {
+    "M": "M",
+    "E": "E", 
+    "N": "N",
+    "OFF": "OFF",
+    "vacation": "V",        # vacation -> V
+    "compensation": "C",    # compensation -> C
+    # Legacy backward compat
+    "V": "V",
+    "C": "C"
+}
+
+# Mapping from stored value to full name (for API metadata)
 SHIFT_TYPE_DISPLAY = {
     "M": "Morning",
     "E": "Evening", 
     "N": "Night",
     "OFF": "Off",
-    "V": "Vacation",       # V -> Vacation
-    "C": "Compensation"    # C -> Compensation
+    "vacation": "Vacation",
+    "compensation": "Compensation"
 }
 
 # Compact codes for PDF/export
@@ -42,27 +58,28 @@ SHIFT_TYPE_CODES = {
     "E": "E",
     "N": "N",
     "OFF": "OFF",
-    "V": "V",
-    "C": "C"
+    "vacation": "V",
+    "compensation": "C"
 }
 
-# Mapping from display/API name to stored value (normalization)
-# Accepts both codes and full words, stores as compact code
+# Mapping from any input to stored value (normalization)
+# Accepts codes, full words, semantic strings -> stores semantic strings
 SHIFT_TYPE_TO_STORED = {
-    # Standard codes
+    # Direct semantic strings
     "M": "M",
     "E": "E",
     "N": "N",
     "OFF": "OFF",
-    "V": "V",
-    "C": "C",
-    # Full word inputs (case variations)
-    "compensation": "C",
-    "Compensation": "C",
-    "COMPENSATION": "C",
-    "vacation": "V",
-    "Vacation": "V",
-    "VACATION": "V",
+    "vacation": "vacation",
+    "compensation": "compensation",
+    # Legacy single-letter codes -> convert to semantic
+    "V": "vacation",
+    "C": "compensation",
+    # Full word inputs (case variations) -> semantic
+    "Compensation": "compensation",
+    "COMPENSATION": "compensation",
+    "Vacation": "vacation",
+    "VACATION": "vacation",
     "morning": "M",
     "Morning": "M",
     "MORNING": "M",
