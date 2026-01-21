@@ -1561,6 +1561,22 @@ async def get_users_by_watch_group(current_user: User = Depends(get_current_user
     
     return watch_groups
 
+@api_router.get("/roster-grid/shift-types")
+async def get_shift_types():
+    """Get all valid shift types with their display names"""
+    return {
+        "shift_types": [
+            {"value": "M", "label": "Morning", "display": "M"},
+            {"value": "E", "label": "Evening", "display": "E"},
+            {"value": "N", "label": "Night", "display": "N"},
+            {"value": "OFF", "label": "Off", "display": "OFF"},
+            {"value": "V", "label": "Vacation", "display": "V"},
+            {"value": "C", "label": "Compensation", "display": "Compensation"},  # C displays as Compensation
+        ],
+        "display_map": SHIFT_TYPE_DISPLAY,
+        "stored_values": list(VALID_SHIFT_TYPES - {""})
+    }
+
 @api_router.get("/performance/stats/{user_id}")
 async def get_performance_stats(user_id: str, current_admin: User = Depends(get_current_admin)):
     # Get errors by month for the past year
