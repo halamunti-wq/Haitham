@@ -37,7 +37,10 @@ const DISPLAY_TO_STORED = {
   OFF: "OFF",
   V: "vacation",         // Display "V" -> Store "vacation"
   C: "compensation",     // Display "C" -> Store "compensation"
-  "": ""
+  "": "",                // Empty string stays empty
+  "-": "",               // Dash displays as empty, stores as empty
+  null: "",              // null -> empty
+  undefined: ""          // undefined -> empty
 };
 
 // Shift type colors - keyed by DISPLAY value
