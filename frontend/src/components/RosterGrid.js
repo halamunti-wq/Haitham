@@ -10,18 +10,40 @@ import { toast } from "sonner";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Shift type colors
+// Shift type colors - stored value as key
 const SHIFT_COLORS = {
   M: "bg-blue-500 text-white",       // Morning
   E: "bg-orange-500 text-white",     // Evening
   N: "bg-purple-700 text-white",     // Night
   OFF: "bg-gray-400 text-white",     // Off
   V: "bg-green-500 text-white",      // Vacation
-  C: "bg-red-500 text-white",        // Close/Call
+  C: "bg-red-500 text-white",        // Compensation (stored as C)
   "": "bg-gray-100 text-gray-400"    // Empty
 };
 
+// Stored values for dropdown
 const SHIFT_OPTIONS = ["M", "E", "N", "OFF", "V", "C", ""];
+
+// Display labels - what to show in the UI
+const SHIFT_DISPLAY = {
+  M: "M",
+  E: "E",
+  N: "N",
+  OFF: "OFF",
+  V: "V",
+  C: "Compensation",  // Display "Compensation" instead of "C"
+  "": "-"
+};
+
+// Full labels for legend
+const SHIFT_LABELS = {
+  M: "M - Morning",
+  E: "E - Evening",
+  N: "N - Night",
+  OFF: "OFF - Off",
+  V: "V - Vacation",
+  C: "Compensation"  // Changed from "C - Call" to "Compensation"
+};
 
 const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F", "ADMIN"];
 
