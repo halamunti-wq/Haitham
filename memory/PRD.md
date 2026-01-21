@@ -29,6 +29,21 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 21, 2026 - Compensation Shift Type ✅
+**Feature: First-class Compensation shift type**
+- "C" stored in DB but displays as "Compensation" in UI
+- Legend shows "Compensation" (red badge) instead of "C - Call"
+- Grid cells show full "Compensation" text (or truncated in narrow cells)
+- Backend validates and accepts both "C" and "compensation" as input
+- New endpoint: `GET /api/roster-grid/shift-types` returns metadata
+- Backward compatible: existing "C" values render as "Compensation"
+
+**Files Changed:**
+- `/app/backend/server.py` - Added ShiftType enum, validation, SHIFT_TYPE_DISPLAY mapping, shift-types endpoint
+- `/app/frontend/src/components/RosterGrid.js` - Added SHIFT_DISPLAY, SHIFT_LABELS mappings
+
+---
+
 ### January 20, 2026 - Editable Roster Grid Feature ✅
 **New Feature: Manual Roster Editor**
 - Month selector (Jan-Dec) + Year selector (2024-2028)
