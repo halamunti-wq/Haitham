@@ -331,6 +331,27 @@ class RoasterShiftCreate(BaseModel):
     shift_type: str
     notes: Optional[str] = None
 
+# Roster Publication Models
+class RosterPublication(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    month: int  # 1-12
+    year: int
+    published_by_user_id: str
+    published_by_name: str
+    published_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    status: str = "published"  # "published" or "unpublished"
+    unpublished_reason: Optional[str] = None
+
+class RosterPublishRequest(BaseModel):
+    month: int
+    year: int
+
+class RosterUnpublishRequest(BaseModel):
+    month: int
+    year: int
+    reason: Optional[str] = None
+
 class AdminUserCreate(BaseModel):
     email: EmailStr
     password: str
