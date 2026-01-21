@@ -192,18 +192,23 @@ export default function RosterGrid({ user, token }) {
     }
   };
 
-  // Get shift value for a user on a specific day
+  // Get shift value for a user on a specific day (returns display value)
   const getShiftValue = (userId, day) => {
     // Check pending changes first (these are already in display format)
     const key = `${userId}-${day}`;
     if (pendingChanges[key] !== undefined) {
-      return pendingChanges[key];
+      const pendingVal = pendingChanges[key];
+      // Normalize: if pending value is "-" or empty, return ""
+      return (pendingVal === "-" || pendingVal === null) ? "" : pendingVal;
     }
     
     // Then check grid data (convert from stored to display format)
     const userData = gridData.find(g => g.user_id === userId);
     const storedValue = userData?.shifts?.[String(day)] || "";
-    return STORED_TO_DISPLAY[storedValue] || storedValue || "";
+    // Map stored value to display value, default to "" for unknown/empty
+    const displayValue = STORED_TO_DISPLAY[storedValue];
+    // Return "" for empty values (not "-"), let the cell render handle the dash display
+    return displayValue === "-" ? "" : (displayValue || "");
   };
 
   // Handle cell change
