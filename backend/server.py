@@ -1526,6 +1526,12 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
 @api_router.put("/roster-grid")
 async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Depends(get_current_admin)):
     """Update roster grid cells (Admin only)"""
+    # Validate year range (support up to 2040)
+    if update.year < 2020 or update.year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if update.month < 1 or update.month > 12:
+        raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
+    
     # Group cells by user_id and normalize values
     cells_by_user = {}
     for cell in update.cells:
