@@ -9,9 +9,45 @@ import logging
 import shutil
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
-from typing import List, Optional
+from typing import List, Optional, Literal
+from enum import Enum
 import uuid
 from datetime import datetime, timezone, timedelta
+
+# Shift Type Enum - canonical values stored in DB
+class ShiftType(str, Enum):
+    MORNING = "M"
+    EVENING = "E"
+    NIGHT = "N"
+    OFF = "OFF"
+    VACATION = "V"
+    COMPENSATION = "C"  # Stored as "C" in DB, displayed as "Compensation"
+
+# Valid shift type values for validation
+VALID_SHIFT_TYPES = {"M", "E", "N", "OFF", "V", "C", ""}
+
+# Mapping from stored value to display name
+SHIFT_TYPE_DISPLAY = {
+    "M": "Morning",
+    "E": "Evening", 
+    "N": "Night",
+    "OFF": "Off",
+    "V": "Vacation",
+    "C": "Compensation"  # C -> Compensation
+}
+
+# Mapping from display/API name to stored value
+SHIFT_TYPE_TO_STORED = {
+    "M": "M",
+    "E": "E",
+    "N": "N",
+    "OFF": "OFF",
+    "V": "V",
+    "C": "C",
+    "compensation": "C",  # Accept "compensation" and store as "C"
+    "Compensation": "C",
+    "": ""
+}
 from passlib.context import CryptContext
 from jose import JWTError, jwt
 from reportlab.lib.pagesizes import letter, A4
