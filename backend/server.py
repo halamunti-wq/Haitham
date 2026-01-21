@@ -20,32 +20,60 @@ class ShiftType(str, Enum):
     EVENING = "E"
     NIGHT = "N"
     OFF = "OFF"
-    VACATION = "V"
-    COMPENSATION = "C"  # Stored as "C" in DB, displayed as "Compensation"
+    VACATION = "V"        # Stored as "V" in DB, displayed as "Vacation"
+    COMPENSATION = "C"    # Stored as "C" in DB, displayed as "Compensation"
 
-# Valid shift type values for validation
+# Valid shift type values for validation (stored codes)
 VALID_SHIFT_TYPES = {"M", "E", "N", "OFF", "V", "C", ""}
 
-# Mapping from stored value to display name
+# Mapping from stored value to display name (for API responses)
 SHIFT_TYPE_DISPLAY = {
     "M": "Morning",
     "E": "Evening", 
     "N": "Night",
     "OFF": "Off",
-    "V": "Vacation",
-    "C": "Compensation"  # C -> Compensation
+    "V": "Vacation",       # V -> Vacation
+    "C": "Compensation"    # C -> Compensation
 }
 
-# Mapping from display/API name to stored value
+# Compact codes for PDF/export
+SHIFT_TYPE_CODES = {
+    "M": "M",
+    "E": "E",
+    "N": "N",
+    "OFF": "OFF",
+    "V": "V",
+    "C": "C"
+}
+
+# Mapping from display/API name to stored value (normalization)
+# Accepts both codes and full words, stores as compact code
 SHIFT_TYPE_TO_STORED = {
+    # Standard codes
     "M": "M",
     "E": "E",
     "N": "N",
     "OFF": "OFF",
     "V": "V",
     "C": "C",
-    "compensation": "C",  # Accept "compensation" and store as "C"
+    # Full word inputs (case variations)
+    "compensation": "C",
     "Compensation": "C",
+    "COMPENSATION": "C",
+    "vacation": "V",
+    "Vacation": "V",
+    "VACATION": "V",
+    "morning": "M",
+    "Morning": "M",
+    "MORNING": "M",
+    "evening": "E",
+    "Evening": "E",
+    "EVENING": "E",
+    "night": "N",
+    "Night": "N",
+    "NIGHT": "N",
+    "off": "OFF",
+    "Off": "OFF",
     "": ""
 }
 from passlib.context import CryptContext
