@@ -9,7 +9,7 @@ import { Save, Users, Calendar, Loader2, Send, EyeOff, CheckCircle, Clock, Alert
 import { toast } from "sonner";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 // Backend stores semantic strings, frontend maps to display
 // Backend values: "M", "E", "N", "OFF", "vacation", "compensation"

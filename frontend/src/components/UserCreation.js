@@ -9,7 +9,7 @@ import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F"];
 

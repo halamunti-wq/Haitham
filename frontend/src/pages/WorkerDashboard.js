@@ -19,7 +19,7 @@ import EmployeeBroadcasts from "../components/EmployeeBroadcasts";
 import ShiftSwapManagement from "../components/ShiftSwapManagement";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 export default function WorkerDashboard({ user, token, onLogout }) {
   const navigate = useNavigate();

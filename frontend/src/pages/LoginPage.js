@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Lock, User } from "lucide-react";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 export default function LoginPage({ onLogin }) {
   const [loginData, setLoginData] = useState({ username: "", password: "" });

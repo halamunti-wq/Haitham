@@ -10,7 +10,7 @@ import { Radio, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 export default function EmployeeBroadcasts({ user, token }) {
   const [broadcasts, setBroadcasts] = useState([]);

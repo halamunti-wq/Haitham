@@ -12,7 +12,7 @@ import { Mail, Send } from "lucide-react";
 import { toast } from "sonner";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 export default function PrivateMessaging({ user, token, workers }) {
   const [messages, setMessages] = useState([]);

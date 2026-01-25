@@ -12,7 +12,7 @@ import { Calendar, CheckCircle, XCircle, Clock, ClipboardList, Trash2, Edit, Ale
 import { toast } from "sonner";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 export default function ShiftSwapManagement({ user, token, workers, onUpdate }) {
   const [shiftSwaps, setShiftSwaps] = useState([]);

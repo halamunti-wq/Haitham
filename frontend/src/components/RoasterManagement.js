@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import RosterGrid from "./RosterGrid";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 export default function RoasterManagement({ user, token, workers }) {
   const [shifts, setShifts] = useState([]);

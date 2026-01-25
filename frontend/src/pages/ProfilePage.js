@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Save, Lock, Upload } from "lucide-react";
 
 // API uses relative path for same-origin requests
-const API = "/api";
+const API = `${BACKEND_URL}/api`;
 
 export default function ProfilePage({ user, token, onLogout }) {
   const navigate = useNavigate();
