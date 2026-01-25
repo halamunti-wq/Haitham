@@ -512,6 +512,9 @@ async def register(user: UserCreate):
 
 @api_router.post("/auth/login")
 async def login(credentials: UserLogin):
+    """Login endpoint with detailed logging"""
+    logger.info(f"Login attempt for username: {credentials.username}")
+    
     # Search by name (case-insensitive) or email
     user = await db.users.find_one(
         {"$or": [
@@ -520,11 +523,18 @@ async def login(credentials: UserLogin):
         ]}, 
         {"_id": 0}
     )
-    if not user or not verify_password(credentials.password, user['password_hash']):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    if not user:
+        logger.warning(f"Login failed - user not found: {credentials.username}")
+        raise HTTPException(status_code=401, detail="User not found")
+    
+    if not verify_password(credentials.password, user['password_hash']):
+        logger.warning(f"Login failed - wrong password for user: {credentials.username}")
+        raise HTTPException(status_code=401, detail="Invalid password")
     
     user_obj = User(**user)
     token = create_access_token({"sub": user_obj.id, "role": user_obj.role})
+    logger.info(f"Login successful for user: {credentials.username} (role: {user_obj.role})")
     return {"token": token, "user": user_obj}
 
 # User routes
