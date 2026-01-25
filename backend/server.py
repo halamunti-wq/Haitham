@@ -129,6 +129,64 @@ security = HTTPBearer()
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+# Startup event - seed default users if missing
+@app.on_event("startup")
+async def startup_event():
+    """Seed default admin users if they don't exist"""
+    logger.info("Starting up - checking for default users...")
+    
+    default_users = [
+        {
+            "name": "Nasser",
+            "email": "nasser@admin.com",
+            "password": "admin123",
+            "role": "admin",
+            "watch_group": "ADMIN"
+        },
+        {
+            "name": "testadmin",
+            "email": "testadmin@test.com",
+            "password": "password",
+            "role": "admin",
+            "watch_group": "ADMIN"
+        },
+        {
+            "name": "worker1",
+            "email": "worker1@test.com",
+            "password": "password",
+            "role": "worker",
+            "watch_group": "A"
+        }
+    ]
+    
+    for user_data in default_users:
+        # Check if user exists by name (case-insensitive)
+        existing = await db.users.find_one(
+            {"name": {"$regex": f"^{user_data['name']}$", "$options": "i"}},
+            {"_id": 0}
+        )
+        
+        if not existing:
+            # Create the user
+            new_user = {
+                "id": str(uuid.uuid4()),
+                "email": user_data["email"],
+                "name": user_data["name"],
+                "role": user_data["role"],
+                "watch_group": user_data["watch_group"],
+                "password_hash": pwd_context.hash(user_data["password"]),
+                "preferences": {},
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.users.insert_one(new_user)
+            logger.info(f"Created default user: {user_data['name']} ({user_data['role']})")
+        else:
+            logger.info(f"User already exists: {user_data['name']}")
+    
+    # Log total users
+    user_count = await db.users.count_documents({})
+    logger.info(f"Total users in database: {user_count}")
+
 # Models
 class UserCreate(BaseModel):
     email: EmailStr
