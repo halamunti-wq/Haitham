@@ -11,7 +11,7 @@ import { Badge } from "./ui/badge";
 import { Calendar, CheckCircle, XCircle, Clock, ClipboardList, Trash2, Edit, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
-// API uses relative path for same-origin requests
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
 
 export default function ShiftSwapManagement({ user, token, workers, onUpdate }) {

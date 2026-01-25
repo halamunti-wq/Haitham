@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { toast } from "sonner";
 import { ArrowLeft, Save, Lock, Upload } from "lucide-react";
 
-// API uses relative path for same-origin requests
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
 
 export default function ProfilePage({ user, token, onLogout }) {

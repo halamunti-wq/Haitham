@@ -18,7 +18,7 @@ import AchievementManagement from "../components/AchievementManagement";
 import EmployeeBroadcasts from "../components/EmployeeBroadcasts";
 import ShiftSwapManagement from "../components/ShiftSwapManagement";
 
-// API uses relative path for same-origin requests
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
 
 export default function WorkerDashboard({ user, token, onLogout }) {
