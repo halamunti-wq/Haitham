@@ -1,6 +1,7 @@
 // craco.config.js
 const path = require("path");
 require("dotenv").config();
+const { createProxyMiddleware } = require("http-proxy-middleware");
 
 // Environment variable overrides
 const config = {
