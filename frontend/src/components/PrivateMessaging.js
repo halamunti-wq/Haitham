@@ -11,8 +11,8 @@ import { Badge } from "./ui/badge";
 import { Mail, Send } from "lucide-react";
 import { toast } from "sonner";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+// API uses relative path for same-origin requests
+const API = "/api";
 
 export default function PrivateMessaging({ user, token, workers }) {
   const [messages, setMessages] = useState([]);

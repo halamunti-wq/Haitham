@@ -8,8 +8,8 @@ import { Alert, AlertDescription } from "./ui/alert";
 import { Save, Users, Calendar, Loader2, Send, EyeOff, CheckCircle, Clock, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+// API uses relative path for same-origin requests
+const API = "/api";
 
 // Backend stores semantic strings, frontend maps to display
 // Backend values: "M", "E", "N", "OFF", "vacation", "compensation"

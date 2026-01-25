@@ -7,8 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../co
 import { toast } from "sonner";
 import { Lock, User } from "lucide-react";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+// API uses relative path for same-origin requests
+const API = "/api";
 
 export default function LoginPage({ onLogin }) {
   const [loginData, setLoginData] = useState({ username: "", password: "" });

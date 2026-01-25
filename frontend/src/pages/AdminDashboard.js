@@ -19,8 +19,8 @@ import EmployeeBroadcasts from "../components/EmployeeBroadcasts";
 import UserManagement from "../components/UserManagement";
 import ShiftSwapManagement from "../components/ShiftSwapManagement";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+// API uses relative path for same-origin requests
+const API = "/api";
 
 export default function AdminDashboard({ user, token, onLogout }) {
   const navigate = useNavigate();
