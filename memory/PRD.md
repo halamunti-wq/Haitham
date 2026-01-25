@@ -29,6 +29,18 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 25, 2026 - Critical Bug Fixes ✅
+**Fixed Issues:**
+1. **Login Fix**: Added startup seeding for default users (Nasser, testadmin, worker1), improved logging with detailed error messages (user not found vs invalid password), reset all user passwords
+2. **API Base URL Fix**: Updated all frontend files to use `BACKEND_URL = process.env.REACT_APP_BACKEND_URL || ""` with fallback
+3. **Roster Save Persistence**: Added detailed logging to backend PUT endpoint, confirmed upsert pattern works, save returns `{updated, created}` counts
+
+**Files Changed:**
+- `/app/backend/server.py`: Added `@app.on_event("startup")` with user seeding, improved auth logging, improved roster save logging
+- All frontend files: Fixed BACKEND_URL definition with fallback
+
+---
+
 ### January 21, 2026 - Roster Publishing System (Fixed) ✅
 **Feature: Publish roster by month to workers**
 
