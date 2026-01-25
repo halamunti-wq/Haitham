@@ -1641,7 +1641,9 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
 
 @api_router.put("/roster-grid")
 async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Depends(get_current_admin)):
-    """Update roster grid cells (Admin only)"""
+    """Update roster grid cells (Admin only) with detailed logging"""
+    logger.info(f"Roster grid update: year={update.year}, month={update.month}, cells={len(update.cells)}")
+    
     # Validate year range (support up to 2040)
     if update.year < 2020 or update.year > 2040:
         raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
@@ -1669,22 +1671,27 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
         
         # Validate the shift type
         if stored_value not in VALID_SHIFT_TYPES:
+            logger.error(f"Invalid shift type: {cell.value} (normalized: {stored_value})")
             raise HTTPException(
                 status_code=400, 
                 detail=f"Invalid shift type: {cell.value}. Valid types: M, E, N, OFF, vacation, compensation"
             )
         cells_by_user[cell.user_id][str(cell.day)] = stored_value
+        logger.debug(f"Cell: user={cell.user_id}, day={cell.day}, value={raw_value} -> {stored_value}")
     
     # Update each user's roster grid
+    updated_count = 0
+    created_count = 0
     for user_id, shifts in cells_by_user.items():
         # Get user info
         user = await db.users.find_one({"id": user_id}, {"_id": 0})
         if not user:
+            logger.warning(f"User not found: {user_id}")
             continue
         
         watch_group = user.get("watch_group", "ADMIN" if user["role"] == "admin" else "A")
         
-        # Check if record exists
+        # Check if record exists - use upsert pattern
         existing = await db.roster_grid.find_one(
             {"year": update.year, "month": update.month, "user_id": user_id},
             {"_id": 0}
@@ -1693,13 +1700,16 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
         if existing:
             # Merge shifts
             merged_shifts = {**existing.get("shifts", {}), **shifts}
-            await db.roster_grid.update_one(
+            result = await db.roster_grid.update_one(
                 {"year": update.year, "month": update.month, "user_id": user_id},
                 {"$set": {
                     "shifts": merged_shifts,
                     "updated_at": datetime.now(timezone.utc).isoformat()
                 }}
             )
+            if result.modified_count > 0:
+                updated_count += 1
+                logger.info(f"Updated roster for user {user['name']}: {shifts}")
         else:
             # Create new record
             doc = {
@@ -1713,8 +1723,15 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
                 "updated_at": datetime.now(timezone.utc).isoformat()
             }
             await db.roster_grid.insert_one(doc)
+            created_count += 1
+            logger.info(f"Created roster for user {user['name']}: {shifts}")
     
-    return {"message": "Roster grid updated successfully"}
+    logger.info(f"Roster grid save complete: {updated_count} updated, {created_count} created")
+    return {
+        "message": "Roster grid updated successfully",
+        "updated": updated_count,
+        "created": created_count
+    }
 
 @api_router.put("/users/{user_id}/watch-group")
 async def update_user_watch_group(
