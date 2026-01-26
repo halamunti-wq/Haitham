@@ -197,7 +197,7 @@ export default function CompensationTable({ user, token }) {
               Compensation Balance
             </CardTitle>
             <CardDescription>
-              Track compensation days per user. Used days are auto-calculated from roster "C" cells.
+              Track compensation days per user. Used days are auto-calculated from roster &quot;C&quot; cells.
             </CardDescription>
           </div>
           
