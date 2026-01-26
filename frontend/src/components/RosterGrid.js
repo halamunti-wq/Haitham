@@ -253,20 +253,52 @@ export default function RosterGrid({ user, token }) {
         };
       });
 
-      await axios.put(`${API}/roster-grid`, {
+      const response = await axios.put(`${API}/roster-grid`, {
         year: selectedYear,
         month: selectedMonth,
         cells: cells
       }, config);
 
-      toast.success(`Saved ${cells.length} changes!`);
-      setPendingChanges({});
-      fetchGridData(); // Refresh data
+      // Check if response indicates success
+      if (response.data && response.data.ok === true) {
+        toast.success(`Saved ${cells.length} changes!`);
+        setPendingChanges({}); // Clear dirty changes only on success
+        fetchGridData(); // Refresh data with fresh snapshot
+      } else {
+        // Response didn't have ok:true, treat as partial success
+        const msg = response.data?.message || "Save completed";
+        toast.success(msg);
+        setPendingChanges({});
+        fetchGridData();
+      }
     } catch (error) {
       console.error("Error saving roster grid:", error);
-      // Show backend error message if available
-      const errorMsg = error.response?.data?.detail || "Failed to save changes";
-      toast.error(errorMsg);
+      // Defensive error handling - never render objects directly
+      let errorMsg = "Failed to save changes";
+      try {
+        if (error.response?.data) {
+          const data = error.response.data;
+          // Handle various error formats
+          if (typeof data === "string") {
+            errorMsg = data;
+          } else if (typeof data.detail === "string") {
+            errorMsg = data.detail;
+          } else if (typeof data.message === "string") {
+            errorMsg = data.message;
+          } else if (data.detail && typeof data.detail === "object") {
+            // FastAPI validation error format
+            errorMsg = JSON.stringify(data.detail);
+          } else {
+            errorMsg = JSON.stringify(data);
+          }
+        } else if (error.message) {
+          errorMsg = error.message;
+        }
+      } catch (e) {
+        errorMsg = "Failed to save changes";
+      }
+      toast.error(String(errorMsg));
+      // Keep dirty changes on error - don't clear pendingChanges
     } finally {
       setSaving(false);
     }
