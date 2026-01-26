@@ -521,10 +521,10 @@ export default function RosterGrid({ user, token }) {
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Generate Roster</DialogTitle>
+                    <DialogTitle>Generate Roster for {selectedYear}</DialogTitle>
                     <DialogDescription>
-                      Auto-generate shifts for {MONTH_NAMES[selectedMonth - 1]} {selectedYear} using 4-on/4-off cycle.
-                      ADMIN users will get Friday+Saturday OFF, other days M.
+                      Generates shifts from selected date to end of year (Dec 31, {selectedYear}).
+                      Dates before start remain unchanged.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
@@ -541,7 +541,8 @@ export default function RosterGrid({ user, token }) {
                         </SelectContent>
                       </Select>
                       <p className="text-xs text-muted-foreground">
-                        Workers in this watch will get 4-on/4-off cycle
+                        Watch A: M, M, M, M, OFF, OFF, OFF, OFF cycle<br/>
+                        Watch B-F: E, E, N, N, OFF, OFF, OFF, OFF cycle
                       </p>
                     </div>
                     <div className="space-y-2">
@@ -554,7 +555,7 @@ export default function RosterGrid({ user, token }) {
                         data-testid="generate-start-date"
                       />
                       <p className="text-xs text-muted-foreground">
-                        The 4-on/4-off cycle will be calculated from this date
+                        Pattern starts from this date. ADMIN users: Fri+Sat OFF, other days M.
                       </p>
                     </div>
                   </div>
