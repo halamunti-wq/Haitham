@@ -271,7 +271,11 @@ export default function RosterGrid({ user, token }) {
     try {
       // Convert pending changes to cells array with proper normalization
       const cells = Object.entries(pendingChanges).map(([key, value]) => {
-        const [userId, day] = key.split("-");
+        // Key format is "userId-day" where userId is a UUID with dashes
+        // Split from the last dash to get the day number
+        const lastDashIndex = key.lastIndexOf("-");
+        const userId = key.substring(0, lastDashIndex);
+        const day = key.substring(lastDashIndex + 1);
         // Normalize value: "-", null, undefined -> "" (empty string)
         let normalizedValue = value;
         if (value === "-" || value === null || value === undefined) {
