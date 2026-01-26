@@ -505,6 +505,83 @@ export default function RosterGrid({ user, token }) {
                 </Button>
               )
             )}
+
+            {/* Generate Roster Button (Admin only) */}
+            {isAdmin && (
+              <Dialog open={generateDialog} onOpenChange={setGenerateDialog}>
+                <DialogTrigger asChild>
+                  <Button 
+                    variant="outline"
+                    data-testid="generate-roster-btn"
+                  >
+                    <Wand2 className="w-4 h-4 mr-2" />
+                    Generate
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Generate Roster</DialogTitle>
+                    <DialogDescription>
+                      Auto-generate shifts for {MONTH_NAMES[selectedMonth - 1]} {selectedYear} using 4-on/4-off cycle.
+                      ADMIN users will get Friday+Saturday OFF, other days M.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="watch-select">Watch Group</Label>
+                      <Select value={generateWatch} onValueChange={setGenerateWatch}>
+                        <SelectTrigger id="watch-select" data-testid="generate-watch-select">
+                          <SelectValue placeholder="Select watch group" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {["A", "B", "C", "D", "E", "F"].map(w => (
+                            <SelectItem key={w} value={w}>Watch {w}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        Workers in this watch will get 4-on/4-off cycle
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="start-date">Cycle Start Date</Label>
+                      <Input
+                        id="start-date"
+                        type="date"
+                        value={generateStartDate}
+                        onChange={(e) => setGenerateStartDate(e.target.value)}
+                        data-testid="generate-start-date"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        The 4-on/4-off cycle will be calculated from this date
+                      </p>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setGenerateDialog(false)}>
+                      Cancel
+                    </Button>
+                    <Button 
+                      onClick={handleGenerate} 
+                      disabled={generating || !generateStartDate}
+                      data-testid="confirm-generate-btn"
+                    >
+                      {generating ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <Wand2 className="w-4 h-4 mr-2" />
+                          Generate Roster
+                        </>
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
           </div>
         </div>
 
