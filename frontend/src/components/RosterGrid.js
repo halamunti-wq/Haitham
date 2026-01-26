@@ -213,7 +213,17 @@ export default function RosterGrid({ user, token }) {
       fetchGridData(); // Refresh to get updated publication status
     } catch (error) {
       console.error("Error unpublishing roster:", error);
-      const errorMsg = error.response?.data?.detail || "Failed to unpublish roster";
+      // Defensive error handling
+      let errorMsg = "Failed to unpublish roster";
+      try {
+        if (typeof error.response?.data?.detail === "string") {
+          errorMsg = error.response.data.detail;
+        } else if (error.message) {
+          errorMsg = String(error.message);
+        }
+      } catch (e) {
+        // Keep default
+      }
       toast.error(errorMsg);
     } finally {
       setPublishing(false);
