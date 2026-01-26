@@ -1632,8 +1632,10 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
                 "updated_at": None
             })
     
-    # Return with publication status
+    # Return with publication status and year/month for clarity
     return {
+        "year": year,
+        "month": month,
         "is_published": is_published,
         "publication": publication_info,
         "roster_data": roster_data if (is_published or current_user.role == "admin") else []
