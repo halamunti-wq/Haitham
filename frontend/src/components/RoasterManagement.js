@@ -7,6 +7,7 @@ import { Badge } from "./ui/badge";
 import { Download, Trash2, Upload, FileText, AlertTriangle, Eye, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import RosterGrid from "./RosterGrid";
+import CompensationTable from "./CompensationTable";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
