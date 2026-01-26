@@ -83,6 +83,23 @@ if (config.enableVisualEdits) {
 
 // Setup dev server with API proxy and optional visual edits/health check
 webpackConfig.devServer = (devServerConfig) => {
+  // Fix "Invalid Host header" for preview deployments
+  devServerConfig.allowedHosts = "all";
+  devServerConfig.host = "0.0.0.0";
+  devServerConfig.headers = {
+    ...(devServerConfig.headers || {}),
+    "Access-Control-Allow-Origin": "*",
+  };
+  devServerConfig.client = {
+    ...(devServerConfig.client || {}),
+    webSocketURL: {
+      protocol: "wss",
+      hostname: "shiftwizard-6.preview.emergentagent.com",
+      port: 443,
+      pathname: "/ws",
+    },
+  };
+
   // Add API proxy to backend
   devServerConfig.proxy = {
     '/api': {
