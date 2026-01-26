@@ -239,6 +239,51 @@ export default function RosterGrid({ user, token }) {
     }
   };
 
+  // Generate roster for a watch group
+  const handleGenerate = async () => {
+    if (!generateStartDate) {
+      toast.error("Please select a cycle start date");
+      return;
+    }
+
+    setGenerating(true);
+    try {
+      const response = await axios.post(`${API}/roster-grid/generate`, {
+        year: selectedYear,
+        month: selectedMonth,
+        watch: generateWatch,
+        start_date: generateStartDate
+      }, config);
+
+      if (response.data && response.data.ok === true) {
+        toast.success(`Roster generated for Watch ${generateWatch} (${response.data.users_count} users)`);
+        setPendingChanges({}); // Clear any pending changes
+        setGenerateDialog(false); // Close dialog
+        fetchGridData(); // Refresh grid with new data
+      } else {
+        toast.success(response.data?.message || "Roster generated");
+        setPendingChanges({});
+        setGenerateDialog(false);
+        fetchGridData();
+      }
+    } catch (error) {
+      console.error("Error generating roster:", error);
+      let errorMsg = "Failed to generate roster";
+      try {
+        if (typeof error.response?.data?.detail === "string") {
+          errorMsg = error.response.data.detail;
+        } else if (error.message) {
+          errorMsg = String(error.message);
+        }
+      } catch (e) {
+        // Keep default
+      }
+      toast.error(errorMsg);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   // Get shift value for a user on a specific day (returns display value)
   const getShiftValue = (userId, day) => {
     // Check pending changes first (these are already in display format)
