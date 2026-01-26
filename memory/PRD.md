@@ -29,6 +29,35 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 26, 2026 - Compensation Balance Table ✅
+**New Feature: Track compensation days per user**
+
+**Backend:**
+- New DB collection: `compensation_balance` with fields: user_id, year, month, opening_balance, added, deducted, notes, updated_at
+- Unique key: (user_id, year, month)
+- `GET /api/compensation?year=&month=` - Returns all users' balances with computed `used_comp_days` (count of "C" cells from roster) and `remaining` (opening + added - deducted - used)
+- `PUT /api/compensation` - Upsert single user balance
+- `PUT /api/compensation/bulk` - Bulk upsert multiple users
+- `used_comp_days` is always computed from roster grid, never stored (stays consistent)
+
+**Frontend:**
+- New `CompensationTable` component added below roster grid
+- Table columns: Employee, Opening, Added, Deducted, Used(C) (auto), Remaining (auto), Notes, Action
+- Inline editing for Opening/Added/Deducted/Notes
+- "Edited" badge on modified rows
+- "Save All (N)" bulk save button
+- Per-row save button
+- Month/Year selectors
+- Totals row at bottom
+- Workers can only view their own compensation
+
+**Files Changed:**
+- `/app/backend/server.py`: Added CompensationBalance/CompensationUpdate models and 3 endpoints
+- `/app/frontend/src/components/CompensationTable.js`: New component
+- `/app/frontend/src/components/RoasterManagement.js`: Integrated CompensationTable
+
+---
+
 ### January 26, 2026 - Roster Automation Updated ✅
 **Updated Feature: Generate roster from start_date to end of year**
 
