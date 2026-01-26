@@ -186,7 +186,8 @@ The roster grid save functionality was not persisting data correctly due to a Ja
 ## Prioritized Backlog
 
 ### P0 - Critical
-- **Login by username issue** - Previously flagged but may still need testing with real user accounts
+- ✅ **Roster data persistence bug** - FIXED (January 26, 2026)
+- ✅ **Login by username issue** - FIXED with startup seeding
 
 ### P1 - High Priority
 - Smart calendar on worker's "My Shift" tab (notes and colors)
@@ -194,14 +195,13 @@ The roster grid save functionality was not persisting data correctly due to a Ja
 - Pop-up notifications for new updates (messages, swap requests)
 
 ### P2 - Medium Priority
-- UI layout adjustment - Move action buttons below main tabs
+- UI layout adjustment - Move action buttons below main tabs (currently functional, cosmetic change)
 - Performance visualization graphs for admins
 - Generate PDF from roster grid
 
 ### P3 - Future/Backlog
 - Email/SMS integration
 - Mobile-responsive version
-- Performance visualization graphs
 
 ---
 
