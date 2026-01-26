@@ -29,6 +29,33 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 26, 2026 - Roster Automation (4-on/4-off) ✅
+**New Feature: Auto-generate roster shifts**
+
+**Backend:**
+- New endpoint: `POST /api/roster-grid/generate` (admin only)
+- Request body: `{ year, month, watch, start_date }` (start_date in YYYY-MM-DD format)
+- Generator logic:
+  - For workers in selected watch: 4 days ON (M), 4 days OFF (OFF) repeating from start_date
+  - For ADMIN users: Friday+Saturday = OFF, all other days = M
+- Uses same upsert pattern as manual save
+- Does not affect publish state
+
+**Frontend:**
+- Added "Generate" button next to "Publish to Workers" (admin only)
+- Modal dialog with:
+  - Watch Group dropdown (A-F)
+  - Cycle Start Date picker
+  - Cancel and Confirm buttons
+- On success: Toast "Roster generated for Watch X (N users)", grid refreshes, pending changes cleared
+- Manual editing remains available after generation
+
+**Files Changed:**
+- `/app/backend/server.py`: Added `RosterGenerateRequest` model and `/roster-grid/generate` endpoint
+- `/app/frontend/src/components/RosterGrid.js`: Added Generate button, modal dialog, and handleGenerate function
+
+---
+
 ### January 26, 2026 - Roster Data Persistence Bug Fix ✅
 **Root Cause Found & Fixed:**
 The roster grid save functionality was not persisting data correctly due to a JavaScript parsing bug in `RosterGrid.js`.
