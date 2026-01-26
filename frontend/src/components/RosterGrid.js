@@ -256,10 +256,11 @@ export default function RosterGrid({ user, token }) {
       }, config);
 
       if (response.data && response.data.ok === true) {
-        toast.success(`Roster generated for Watch ${generateWatch} (${response.data.users_count} users)`);
+        const { updatedCount, fromDate, toDate, usersCount } = response.data;
+        toast.success(`Roster generated: ${updatedCount} cells from ${fromDate} to ${toDate} (${usersCount} users)`);
         setPendingChanges({}); // Clear any pending changes
         setGenerateDialog(false); // Close dialog
-        fetchGridData(); // Refresh grid with new data
+        fetchGridData(); // Refresh currently viewed month
       } else {
         toast.success(response.data?.message || "Roster generated");
         setPendingChanges({});
