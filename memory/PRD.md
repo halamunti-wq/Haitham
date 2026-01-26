@@ -29,6 +29,30 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 26, 2026 - Roster Automation Updated ✅
+**Updated Feature: Generate roster from start_date to end of year**
+
+**Backend Changes:**
+- `POST /api/roster-grid/generate` now generates from `start_date` to Dec 31 of the same year
+- Does NOT overwrite cells before `start_date` (preserves existing data)
+- Different patterns per watch group:
+  - Watch A: M, M, M, M, OFF, OFF, OFF, OFF (8-day cycle)
+  - Watch B-F: E, E, N, N, OFF, OFF, OFF, OFF (8-day cycle)
+- ADMIN users: Friday+Saturday = OFF, other days = M
+- Returns `{ ok: true, updatedCount, fromDate, toDate, usersCount }`
+
+**Frontend Changes:**
+- Modal title: "Generate Roster for {year}"
+- Updated description: "Generates shifts from selected date to end of year (Dec 31, {year}). Dates before start remain unchanged."
+- Pattern descriptions shown for each watch group
+- Toast shows: "Roster generated: X cells from YYYY-MM-DD to YYYY-12-31 (N users)"
+
+**Files Changed:**
+- `/app/backend/server.py`: Rewrote generate endpoint with new logic
+- `/app/frontend/src/components/RosterGrid.js`: Updated modal text and toast message
+
+---
+
 ### January 26, 2026 - Roster Automation (4-on/4-off) ✅
 **New Feature: Auto-generate roster shifts**
 
