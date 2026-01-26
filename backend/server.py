@@ -451,6 +451,12 @@ class RosterGridUpdate(BaseModel):
 class UserWatchGroupUpdate(BaseModel):
     watch_group: str  # A, B, C, D, E, F, ADMIN
 
+class RosterGenerateRequest(BaseModel):
+    year: int
+    month: int
+    watch: str  # A, B, C, D, E, F
+    start_date: str  # YYYY-MM-DD format - cycle reference start date
+
 class ErrorUpdate(BaseModel):
     description: Optional[str] = None
     severity: Optional[str] = None
