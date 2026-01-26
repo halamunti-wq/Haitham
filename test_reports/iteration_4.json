@@ -1,0 +1,92 @@
+{
+  "summary": "Fixed critical roster grid data persistence bug. The issue was in RosterGrid.js saveChanges function where key.split('-') incorrectly parsed UUID-based keys. Changed to use lastIndexOf('-') to properly extract user_id and day. All backend tests (13/13) and frontend E2E tests pass.",
+  
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  
+  "passed_tests": [
+    "Backend: Admin login with username 'Nasser' and password 'admin123' (200)",
+    "Backend: Worker login with username 'HTM' and password 'password' (200)",
+    "Backend: Invalid password returns 401",
+    "Backend: PUT /api/roster-grid returns {ok: true, cells: [...]} format",
+    "Backend: Data persists after save (verified via GET)",
+    "Backend: Value mapping V -> vacation (stored) -> V (display)",
+    "Backend: Value mapping C -> compensation (stored) -> C (display)",
+    "Backend: GET /api/roster-grid/{year}/{month} returns {roster_data: [...]} format",
+    "Backend: Admin can publish roster",
+    "Backend: Admin can unpublish roster",
+    "Backend: All shift types M/E/N/OFF/V/C work correctly",
+    "Backend: Worker cannot edit roster (403)",
+    "Backend: Worker can view published roster",
+    "Frontend: Admin login flow works",
+    "Frontend: Roaster tab navigation works",
+    "Frontend: Month/Year selectors visible and functional",
+    "Frontend: Save button shows pending changes count",
+    "Frontend: Cell editing via dropdown works",
+    "Frontend: Data persists after save and page refresh",
+    "Frontend: Value mapping displays V for vacation, C for compensation",
+    "Frontend: Publication status badge shows correctly",
+    "Frontend: Toast messages display as strings (no React render errors)"
+  ],
+  
+  "test_report_links": [
+    "/app/backend/tests/test_roster_persistence.py",
+    "/app/test_reports/pytest/roster_persistence_results.xml"
+  ],
+  
+  "action_items": [],
+  
+  "critical_code_review_comments": [],
+  
+  "updated_files": [
+    "/app/frontend/src/components/RosterGrid.js"
+  ],
+  
+  "bug_fix_details": {
+    "file": "/app/frontend/src/components/RosterGrid.js",
+    "line": "274",
+    "root_cause": "The saveChanges function used key.split('-') to parse the pendingChanges key format 'userId-day'. Since userId is a UUID containing dashes (e.g., '32d964ea-1273-4a65-97ad-a4acb6558d72'), split('-') incorrectly parsed it, resulting in truncated user_id and wrong day number.",
+    "fix": "Changed from key.split('-') to using lastIndexOf('-') to find the last dash and properly extract the full UUID and day number.",
+    "before": "const [userId, day] = key.split('-');",
+    "after": "const lastDashIndex = key.lastIndexOf('-'); const userId = key.substring(0, lastDashIndex); const day = key.substring(lastDashIndex + 1);"
+  },
+  
+  "success_rate": {
+    "backend": "100% (13/13 tests passed)",
+    "frontend": "100% (all E2E tests passed)"
+  },
+  
+  "test_credentials": {
+    "admin": {"username": "Nasser", "password": "admin123"},
+    "worker": {"username": "HTM", "password": "password"}
+  },
+  
+  "seed_data_creation": "HTM user password reset to 'password' for testing",
+  
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  
+  "context_for_next_testing_agent": "Roster grid data persistence bug has been fixed. The fix is in RosterGrid.js line 274-278. All shift types (M/E/N/OFF/V/C) work correctly with proper value mapping. January 2026 is published. HTM user has test data on days 1, 5, 13, 14, 15, 16, 20-28.",
+  
+  "rca_of_the_issue": {
+    "issue": "Roster grid changes not persisting after save",
+    "root_cause": "JavaScript string split('-') on UUID-based key incorrectly parsed the user_id and day values",
+    "reproduction_steps": [
+      "1. Login as admin",
+      "2. Navigate to Roaster tab",
+      "3. Change any cell value for a user",
+      "4. Click Save button",
+      "5. Refresh page",
+      "6. Observe that the change is lost"
+    ],
+    "mitigation": "Changed key parsing from split('-') to lastIndexOf('-') to correctly handle UUID format"
+  }
+}
