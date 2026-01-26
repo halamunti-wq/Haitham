@@ -1956,6 +1956,232 @@ async def generate_roster_grid(request: RosterGenerateRequest, current_admin: Us
         "usersCount": len(watch_users) + len(set(u["id"] for u in admin_users) - set(u["id"] for u in watch_users))
     }
 
+# ============== COMPENSATION BALANCE ENDPOINTS ==============
+
+@api_router.get("/compensation")
+async def get_compensation_balance(
+    year: int,
+    month: int,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get compensation balance for all users (admin) or just current user (worker).
+    Computes used_comp_days from roster grid "C" (compensation) cells.
+    """
+    # Validate inputs
+    if year < 2020 or year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if month < 1 or month > 12:
+        raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
+    
+    # Get users - admin sees all, workers see only themselves
+    if current_user.role == "admin":
+        users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    else:
+        users = [{"id": current_user.id, "name": current_user.name, "role": current_user.role}]
+    
+    # Get roster grid data for this month to count "C" (compensation) cells
+    roster_data = await db.roster_grid.find(
+        {"year": year, "month": month},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Create a map of user_id -> count of "C" cells
+    comp_usage_map = {}
+    for roster in roster_data:
+        user_id = roster.get("user_id")
+        shifts = roster.get("shifts", {})
+        # Count cells with value "compensation" or "C" (legacy)
+        c_count = sum(1 for v in shifts.values() if v in ["compensation", "C"])
+        comp_usage_map[user_id] = c_count
+    
+    # Get existing compensation balance records
+    balance_records = await db.compensation_balance.find(
+        {"year": year, "month": month},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Create a map of user_id -> balance record
+    balance_map = {b["user_id"]: b for b in balance_records}
+    
+    # Build response for each user
+    result = []
+    for user in users:
+        user_id = user["id"]
+        balance = balance_map.get(user_id, {})
+        used_comp_days = comp_usage_map.get(user_id, 0)
+        
+        opening = balance.get("opening_balance", 0)
+        added = balance.get("added", 0)
+        deducted = balance.get("deducted", 0)
+        notes = balance.get("notes", "")
+        
+        # Compute remaining: opening + added - deducted - used
+        remaining = opening + added - deducted - used_comp_days
+        
+        result.append({
+            "user_id": user_id,
+            "user_name": user.get("name", "Unknown"),
+            "year": year,
+            "month": month,
+            "opening_balance": opening,
+            "added": added,
+            "deducted": deducted,
+            "used_comp_days": used_comp_days,
+            "remaining": remaining,
+            "notes": notes,
+            "updated_at": balance.get("updated_at")
+        })
+    
+    # Sort by user name
+    result.sort(key=lambda x: x["user_name"])
+    
+    return {
+        "year": year,
+        "month": month,
+        "balances": result,
+        "totals": {
+            "total_opening": sum(r["opening_balance"] for r in result),
+            "total_added": sum(r["added"] for r in result),
+            "total_deducted": sum(r["deducted"] for r in result),
+            "total_used": sum(r["used_comp_days"] for r in result),
+            "total_remaining": sum(r["remaining"] for r in result)
+        }
+    }
+
+@api_router.put("/compensation")
+async def upsert_compensation_balance(
+    update: CompensationUpdate,
+    current_admin: User = Depends(get_current_admin)
+):
+    """
+    Upsert compensation balance for a user/month (Admin only).
+    Does not store 'used' - that's computed from roster grid.
+    """
+    # Validate inputs
+    if update.year < 2020 or update.year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if update.month < 1 or update.month > 12:
+        raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
+    
+    # Verify user exists
+    user = await db.users.find_one({"id": update.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Upsert the balance record
+    result = await db.compensation_balance.update_one(
+        {"user_id": update.user_id, "year": update.year, "month": update.month},
+        {
+            "$set": {
+                "opening_balance": update.opening_balance,
+                "added": update.added,
+                "deducted": update.deducted,
+                "notes": update.notes or "",
+                "updated_at": now
+            },
+            "$setOnInsert": {
+                "id": str(uuid.uuid4()),
+                "user_id": update.user_id,
+                "year": update.year,
+                "month": update.month,
+                "created_at": now
+            }
+        },
+        upsert=True
+    )
+    
+    # Get current used_comp_days for this user/month
+    roster = await db.roster_grid.find_one(
+        {"year": update.year, "month": update.month, "user_id": update.user_id},
+        {"_id": 0}
+    )
+    used_comp_days = 0
+    if roster and roster.get("shifts"):
+        used_comp_days = sum(1 for v in roster["shifts"].values() if v in ["compensation", "C"])
+    
+    remaining = update.opening_balance + update.added - update.deducted - used_comp_days
+    
+    return {
+        "ok": True,
+        "message": "Compensation balance updated",
+        "user_id": update.user_id,
+        "user_name": user["name"],
+        "year": update.year,
+        "month": update.month,
+        "opening_balance": update.opening_balance,
+        "added": update.added,
+        "deducted": update.deducted,
+        "used_comp_days": used_comp_days,
+        "remaining": remaining,
+        "notes": update.notes or ""
+    }
+
+@api_router.put("/compensation/bulk")
+async def bulk_upsert_compensation_balance(
+    updates: List[CompensationUpdate],
+    current_admin: User = Depends(get_current_admin)
+):
+    """
+    Bulk upsert compensation balance for multiple users (Admin only).
+    """
+    results = []
+    errors = []
+    
+    for update in updates:
+        try:
+            # Validate inputs
+            if update.year < 2020 or update.year > 2040:
+                errors.append({"user_id": update.user_id, "error": "Invalid year"})
+                continue
+            if update.month < 1 or update.month > 12:
+                errors.append({"user_id": update.user_id, "error": "Invalid month"})
+                continue
+            
+            # Verify user exists
+            user = await db.users.find_one({"id": update.user_id}, {"_id": 0})
+            if not user:
+                errors.append({"user_id": update.user_id, "error": "User not found"})
+                continue
+            
+            now = datetime.now(timezone.utc).isoformat()
+            
+            # Upsert the balance record
+            await db.compensation_balance.update_one(
+                {"user_id": update.user_id, "year": update.year, "month": update.month},
+                {
+                    "$set": {
+                        "opening_balance": update.opening_balance,
+                        "added": update.added,
+                        "deducted": update.deducted,
+                        "notes": update.notes or "",
+                        "updated_at": now
+                    },
+                    "$setOnInsert": {
+                        "id": str(uuid.uuid4()),
+                        "user_id": update.user_id,
+                        "year": update.year,
+                        "month": update.month,
+                        "created_at": now
+                    }
+                },
+                upsert=True
+            )
+            
+            results.append({"user_id": update.user_id, "user_name": user["name"], "status": "updated"})
+        except Exception as e:
+            errors.append({"user_id": update.user_id, "error": str(e)})
+    
+    return {
+        "ok": True,
+        "updated_count": len(results),
+        "error_count": len(errors),
+        "results": results,
+        "errors": errors
+    }
+
 @api_router.put("/users/{user_id}/watch-group")
 async def update_user_watch_group(
     user_id: str, 
