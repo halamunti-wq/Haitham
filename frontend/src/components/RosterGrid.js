@@ -129,23 +129,39 @@ export default function RosterGrid({ user, token }) {
         axios.get(`${API}/roster-grid/users-by-watch`, config)
       ]);
       
-      // Handle new response format with publication info
+      // Handle response format with publication info
       const data = gridResponse.data;
-      if (data.roster_data !== undefined) {
+      if (data && data.roster_data !== undefined) {
         // New format with publication info
-        setGridData(data.roster_data);
-        setIsPublished(data.is_published);
-        setPublicationInfo(data.publication);
-      } else {
+        setGridData(data.roster_data || []);
+        setIsPublished(Boolean(data.is_published));
+        setPublicationInfo(data.publication || null);
+      } else if (Array.isArray(data)) {
         // Legacy format (array directly)
         setGridData(data);
         setIsPublished(true);
         setPublicationInfo(null);
+      } else {
+        // Fallback
+        setGridData([]);
+        setIsPublished(false);
+        setPublicationInfo(null);
       }
-      setUsersByWatch(watchResponse.data);
+      setUsersByWatch(watchResponse.data || {});
     } catch (error) {
       console.error("Error fetching roster grid:", error);
-      toast.error("Failed to load roster grid");
+      // Defensive error handling
+      let errorMsg = "Failed to load roster grid";
+      try {
+        if (error.response?.data?.detail) {
+          errorMsg = String(error.response.data.detail);
+        } else if (error.message) {
+          errorMsg = String(error.message);
+        }
+      } catch (e) {
+        // Keep default message
+      }
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -168,7 +184,17 @@ export default function RosterGrid({ user, token }) {
       fetchGridData(); // Refresh to get updated publication status
     } catch (error) {
       console.error("Error publishing roster:", error);
-      const errorMsg = error.response?.data?.detail || "Failed to publish roster";
+      // Defensive error handling
+      let errorMsg = "Failed to publish roster";
+      try {
+        if (typeof error.response?.data?.detail === "string") {
+          errorMsg = error.response.data.detail;
+        } else if (error.message) {
+          errorMsg = String(error.message);
+        }
+      } catch (e) {
+        // Keep default
+      }
       toast.error(errorMsg);
     } finally {
       setPublishing(false);
