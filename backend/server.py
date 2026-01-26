@@ -1641,7 +1641,7 @@ async def get_roster_grid(year: int, month: int, current_user: User = Depends(ge
 
 @api_router.put("/roster-grid")
 async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Depends(get_current_admin)):
-    """Update roster grid cells (Admin only) with detailed logging"""
+    """Update roster grid cells (Admin only) with UPSERT pattern"""
     logger.info(f"Roster grid update: year={update.year}, month={update.month}, cells={len(update.cells)}")
     
     # Validate year range (support up to 2040)
@@ -1650,22 +1650,18 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
     if update.month < 1 or update.month > 12:
         raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
     
-    # Group cells by user_id and normalize values
-    cells_by_user = {}
+    # Process and validate each cell
+    processed_cells = []
     for cell in update.cells:
-        if cell.user_id not in cells_by_user:
-            cells_by_user[cell.user_id] = {}
-        
         # Normalize value: trim spaces, handle case variations
         raw_value = cell.value.strip() if cell.value else ""
         
         # Try exact match first, then case-insensitive lookup
         stored_value = SHIFT_TYPE_TO_STORED.get(raw_value)
         if stored_value is None:
-            # Try case variations
-            stored_value = SHIFT_TYPE_TO_STORED.get(raw_value.lower())
+            stored_value = SHIFT_TYPE_TO_STORED.get(raw_value.lower()) if raw_value else ""
         if stored_value is None:
-            stored_value = SHIFT_TYPE_TO_STORED.get(raw_value.upper())
+            stored_value = SHIFT_TYPE_TO_STORED.get(raw_value.upper()) if raw_value else ""
         if stored_value is None:
             stored_value = raw_value  # Use as-is for validation
         
@@ -1676,12 +1672,24 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
                 status_code=400, 
                 detail=f"Invalid shift type: {cell.value}. Valid types: M, E, N, OFF, vacation, compensation"
             )
-        cells_by_user[cell.user_id][str(cell.day)] = stored_value
-        logger.debug(f"Cell: user={cell.user_id}, day={cell.day}, value={raw_value} -> {stored_value}")
+        
+        processed_cells.append({
+            "user_id": cell.user_id,
+            "day": cell.day,
+            "value": stored_value
+        })
     
-    # Update each user's roster grid
+    # Group cells by user_id for batch update
+    cells_by_user = {}
+    for cell in processed_cells:
+        if cell["user_id"] not in cells_by_user:
+            cells_by_user[cell["user_id"]] = {}
+        cells_by_user[cell["user_id"]][str(cell["day"])] = cell["value"]
+    
+    # UPSERT each user's roster grid
     updated_count = 0
     created_count = 0
+    
     for user_id, shifts in cells_by_user.items():
         # Get user info
         user = await db.users.find_one({"id": user_id}, {"_id": 0})
@@ -1690,47 +1698,62 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
             continue
         
         watch_group = user.get("watch_group", "ADMIN" if user["role"] == "admin" else "A")
+        now = datetime.now(timezone.utc).isoformat()
         
-        # Check if record exists - use upsert pattern
-        existing = await db.roster_grid.find_one(
+        # Use MongoDB upsert - this is atomic
+        result = await db.roster_grid.update_one(
             {"year": update.year, "month": update.month, "user_id": user_id},
-            {"_id": 0}
+            {
+                "$set": {
+                    "updated_at": now,
+                    "user_name": user["name"],
+                    "watch_group": watch_group,
+                    **{f"shifts.{day}": value for day, value in shifts.items()}
+                },
+                "$setOnInsert": {
+                    "id": str(uuid.uuid4()),
+                    "year": update.year,
+                    "month": update.month,
+                    "user_id": user_id,
+                    "created_at": now
+                }
+            },
+            upsert=True
         )
         
-        if existing:
-            # Merge shifts
-            merged_shifts = {**existing.get("shifts", {}), **shifts}
-            result = await db.roster_grid.update_one(
-                {"year": update.year, "month": update.month, "user_id": user_id},
-                {"$set": {
-                    "shifts": merged_shifts,
-                    "updated_at": datetime.now(timezone.utc).isoformat()
-                }}
-            )
-            if result.modified_count > 0:
-                updated_count += 1
-                logger.info(f"Updated roster for user {user['name']}: {shifts}")
-        else:
-            # Create new record
-            doc = {
-                "id": str(uuid.uuid4()),
-                "year": update.year,
-                "month": update.month,
-                "user_id": user_id,
-                "user_name": user["name"],
-                "watch_group": watch_group,
-                "shifts": shifts,
-                "updated_at": datetime.now(timezone.utc).isoformat()
-            }
-            await db.roster_grid.insert_one(doc)
+        if result.upserted_id:
             created_count += 1
             logger.info(f"Created roster for user {user['name']}: {shifts}")
+        elif result.modified_count > 0:
+            updated_count += 1
+            logger.info(f"Updated roster for user {user['name']}: {shifts}")
     
     logger.info(f"Roster grid save complete: {updated_count} updated, {created_count} created")
+    
+    # Fetch fresh data to return
+    fresh_data = await db.roster_grid.find(
+        {"year": update.year, "month": update.month},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Format cells for response
+    response_cells = []
+    for doc in fresh_data:
+        for day, value in doc.get("shifts", {}).items():
+            response_cells.append({
+                "user_id": doc["user_id"],
+                "day": int(day),
+                "value": value
+            })
+    
     return {
+        "ok": True,
         "message": "Roster grid updated successfully",
         "updated": updated_count,
-        "created": created_count
+        "created": created_count,
+        "year": update.year,
+        "month": update.month,
+        "cells": response_cells
     }
 
 @api_router.put("/users/{user_id}/watch-group")
