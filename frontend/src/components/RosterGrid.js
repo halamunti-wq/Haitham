@@ -102,6 +102,12 @@ export default function RosterGrid({ user, token }) {
   const [isPublished, setIsPublished] = useState(false);
   const [publicationInfo, setPublicationInfo] = useState(null);
   
+  // Generate roster state
+  const [generateDialog, setGenerateDialog] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [generateWatch, setGenerateWatch] = useState("A");
+  const [generateStartDate, setGenerateStartDate] = useState("");
+  
   const isAdmin = user.role === "admin";
 
   const config = {
