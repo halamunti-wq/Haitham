@@ -29,6 +29,29 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 26, 2026 - Roster Data Persistence Bug Fix ✅
+**Root Cause Found & Fixed:**
+The roster grid save functionality was not persisting data correctly due to a JavaScript parsing bug in `RosterGrid.js`.
+
+**Problem:**
+- The `pendingChanges` object used keys in format `userId-day` (e.g., `32d964ea-1273-4a65-97ad-a4acb6558d72-1`)
+- Code used `key.split('-')` which incorrectly parsed UUIDs containing dashes
+- Result: truncated user_id and wrong day number being sent to backend
+
+**Fix Applied:**
+- Changed from `key.split('-')` to using `lastIndexOf('-')` to find the last dash
+- Correctly extracts full UUID and day number
+
+**Files Changed:**
+- `/app/frontend/src/components/RosterGrid.js` (Lines 274-278): Fixed key parsing in saveChanges function
+
+**Testing Results:**
+- Backend: 100% (13/13 tests passed)
+- Frontend: 100% (all E2E tests passed)
+- All shift types (M/E/N/OFF/V/C) work correctly with proper value mapping
+
+---
+
 ### January 25, 2026 - Critical Bug Fixes ✅
 **Fixed Issues:**
 1. **Login Fix**: Added startup seeding for default users (Nasser, testadmin, worker1), improved logging with detailed error messages (user not found vs invalid password), reset all user passwords
