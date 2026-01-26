@@ -1764,6 +1764,164 @@ async def update_roster_grid(update: RosterGridUpdate, current_admin: User = Dep
         "cells": response_cells
     }
 
+@api_router.post("/roster-grid/generate")
+async def generate_roster_grid(request: RosterGenerateRequest, current_admin: User = Depends(get_current_admin)):
+    """
+    Generate roster grid for a watch group using 4-on/4-off cycle.
+    
+    Rules:
+    - Workers in the selected watch: 4 days ON, 4 days OFF repeating from start_date
+    - ON days = M (Morning), OFF days = OFF
+    - ADMIN users: Friday + Saturday = OFF, all other days = M
+    """
+    logger.info(f"Roster generation: year={request.year}, month={request.month}, watch={request.watch}, start_date={request.start_date}")
+    
+    # Validate inputs
+    if request.year < 2020 or request.year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if request.month < 1 or request.month > 12:
+        raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
+    
+    valid_watches = ["A", "B", "C", "D", "E", "F"]
+    if request.watch.upper() not in valid_watches:
+        raise HTTPException(status_code=400, detail=f"Invalid watch group. Must be one of: {valid_watches}")
+    
+    # Parse start_date
+    try:
+        cycle_start = datetime.strptime(request.start_date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid start_date format. Use YYYY-MM-DD")
+    
+    # Get days in the target month
+    import calendar
+    days_in_month = calendar.monthrange(request.year, request.month)[1]
+    
+    # Get all users in the selected watch group
+    watch_users = await db.users.find(
+        {"watch_group": request.watch.upper()},
+        {"_id": 0, "password_hash": 0}
+    ).to_list(1000)
+    
+    # Also get ADMIN users (they get special rules)
+    admin_users = await db.users.find(
+        {"$or": [{"watch_group": "ADMIN"}, {"role": "admin"}]},
+        {"_id": 0, "password_hash": 0}
+    ).to_list(1000)
+    
+    if not watch_users and not admin_users:
+        raise HTTPException(status_code=404, detail=f"No users found in watch group {request.watch} or ADMIN")
+    
+    generated_cells = []
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Generate shifts for watch group users (4-on/4-off cycle)
+    for user in watch_users:
+        user_shifts = {}
+        
+        for day in range(1, days_in_month + 1):
+            current_date = datetime(request.year, request.month, day).date()
+            
+            # Calculate days since cycle start
+            days_since_start = (current_date - cycle_start).days
+            
+            # 4-on/4-off cycle: days 0-3 = ON, days 4-7 = OFF, then repeat
+            cycle_position = days_since_start % 8
+            
+            if cycle_position < 4:
+                # ON days - assign Morning shift
+                shift_value = "M"
+            else:
+                # OFF days
+                shift_value = "OFF"
+            
+            user_shifts[str(day)] = shift_value
+            generated_cells.append({
+                "user_id": user["id"],
+                "day": day,
+                "value": shift_value
+            })
+        
+        # Upsert the roster grid for this user
+        await db.roster_grid.update_one(
+            {"year": request.year, "month": request.month, "user_id": user["id"]},
+            {
+                "$set": {
+                    "updated_at": now,
+                    "user_name": user["name"],
+                    "watch_group": user.get("watch_group", request.watch.upper()),
+                    "shifts": user_shifts
+                },
+                "$setOnInsert": {
+                    "id": str(uuid.uuid4()),
+                    "year": request.year,
+                    "month": request.month,
+                    "user_id": user["id"],
+                    "created_at": now
+                }
+            },
+            upsert=True
+        )
+        logger.info(f"Generated roster for {user['name']} (watch {request.watch})")
+    
+    # Generate shifts for ADMIN users (Friday+Saturday OFF, other days M)
+    for user in admin_users:
+        # Skip if user was already processed in watch_users
+        if any(u["id"] == user["id"] for u in watch_users):
+            continue
+            
+        user_shifts = {}
+        
+        for day in range(1, days_in_month + 1):
+            current_date = datetime(request.year, request.month, day).date()
+            weekday = current_date.weekday()  # 0=Monday, 4=Friday, 5=Saturday, 6=Sunday
+            
+            # Friday (4) and Saturday (5) = OFF, all other days = M
+            if weekday in [4, 5]:
+                shift_value = "OFF"
+            else:
+                shift_value = "M"
+            
+            user_shifts[str(day)] = shift_value
+            generated_cells.append({
+                "user_id": user["id"],
+                "day": day,
+                "value": shift_value
+            })
+        
+        # Upsert the roster grid for this admin user
+        await db.roster_grid.update_one(
+            {"year": request.year, "month": request.month, "user_id": user["id"]},
+            {
+                "$set": {
+                    "updated_at": now,
+                    "user_name": user["name"],
+                    "watch_group": user.get("watch_group", "ADMIN"),
+                    "shifts": user_shifts
+                },
+                "$setOnInsert": {
+                    "id": str(uuid.uuid4()),
+                    "year": request.year,
+                    "month": request.month,
+                    "user_id": user["id"],
+                    "created_at": now
+                }
+            },
+            upsert=True
+        )
+        logger.info(f"Generated roster for {user['name']} (ADMIN rules)")
+    
+    logger.info(f"Roster generation complete: {len(generated_cells)} cells for {len(watch_users)} watch users + {len(admin_users)} admin users")
+    
+    return {
+        "ok": True,
+        "message": f"Roster generated for watch {request.watch} and ADMIN users",
+        "year": request.year,
+        "month": request.month,
+        "watch": request.watch,
+        "users_count": len(watch_users) + len(admin_users),
+        "cells": generated_cells
+    }
+
 @api_router.put("/users/{user_id}/watch-group")
 async def update_user_watch_group(
     user_id: str, 
