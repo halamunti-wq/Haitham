@@ -322,6 +322,9 @@ export default function RoasterManagement({ user, token, workers }) {
       {/* Editable Roster Grid - New Section */}
       <RosterGrid user={user} token={token} />
 
+      {/* Compensation Balance Table */}
+      <CompensationTable user={user} token={token} />
+
       {/* Delete File Confirmation Dialog */}
       <Dialog open={deleteFileDialogOpen} onOpenChange={setDeleteFileDialogOpen}>
         <DialogContent>
