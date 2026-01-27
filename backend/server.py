@@ -2031,9 +2031,9 @@ async def get_annual_compensation(
     
     Admin can access future years. Workers are blocked from future years.
     """
-    # Validate inputs
-    if year < 2020 or year > 2050:
-        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2050")
+    # Validate inputs - year range is 2026-2040
+    if year < 2026 or year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2026 and 2040")
     
     current_year = datetime.now().year
     
@@ -2078,11 +2078,21 @@ async def get_annual_compensation(
         added_total = sum(e.get("days", 0) for e in user_entries if e.get("type") == "ADD")
         deducted_total = sum(e.get("days", 0) for e in user_entries if e.get("type") == "DEDUCT")
         
+        # Calculate used_total = COUNT of roster cells with code "C" for this user in this year
+        roster_data = await db.roster_grid.find(
+            {"user_id": user_id, "year": year},
+            {"_id": 0, "shifts": 1}
+        ).to_list(100)
+        used_total = 0
+        for roster in roster_data:
+            shifts = roster.get("shifts", {})
+            used_total += sum(1 for v in shifts.values() if v in ["compensation", "C"])
+        
         # Calculate remaining from previous year (recursive)
         prev_remaining = await calculate_year_remaining(user_id, year - 1)
         
-        # Formula: remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)
-        remaining = opening_total + added_total - deducted_total + prev_remaining
+        # Formula: remaining(Y) = 20 + added_total(Y) - deducted_total(Y) - used_total(Y) + remaining(Y-1)
+        remaining = opening_total + added_total - deducted_total - used_total + prev_remaining
         
         # Sort entries by created_at (newest first)
         sorted_entries = sorted(user_entries, key=lambda x: x.get("created_at", ""), reverse=True)
@@ -2094,6 +2104,7 @@ async def get_annual_compensation(
             "opening_total": opening_total,
             "added_total": added_total,
             "deducted_total": deducted_total,
+            "used_total": used_total,
             "prev_remaining": prev_remaining,
             "remaining": remaining,
             "entries": sorted_entries
@@ -2109,6 +2120,7 @@ async def get_annual_compensation(
             "total_opening": sum(r["opening_total"] for r in result),
             "total_added": sum(r["added_total"] for r in result),
             "total_deducted": sum(r["deducted_total"] for r in result),
+            "total_used": sum(r["used_total"] for r in result),
             "total_prev_remaining": sum(r["prev_remaining"] for r in result),
             "total_remaining": sum(r["remaining"] for r in result)
         }

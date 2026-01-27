@@ -60,9 +60,9 @@ export default function CompensationTable({ user, token, onRosterRefresh }) {
     headers: { Authorization: `Bearer ${token}` }
   };
   
-  // Admin years (from 2020 to current year + 2 for future planning)
+  // Admin years: 2026-2040 (including future years)
   const currentYear = new Date().getFullYear();
-  const adminYears = Array.from({ length: currentYear - 2020 + 3 }, (_, i) => 2020 + i).reverse();
+  const adminYears = Array.from({ length: 2040 - 2026 + 1 }, (_, i) => 2040 - i); // 2040 down to 2026
   
   // Fetch available years for worker
   const fetchWorkerYears = useCallback(async () => {
