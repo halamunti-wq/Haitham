@@ -29,32 +29,38 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
-### January 26, 2026 - Compensation Balance Table ✅
-**New Feature: Track compensation days per user**
+### January 27, 2026 - Annual Compensation System with Carryover + Entry History ✅
+**Major Refactor: Replaced monthly balance with annual balance system**
 
-**Backend:**
-- New DB collection: `compensation_balance` with fields: user_id, year, month, opening_balance, added, deducted, notes, updated_at
-- Unique key: (user_id, year, month)
-- `GET /api/compensation?year=&month=` - Returns all users' balances with computed `used_comp_days` (count of "C" cells from roster) and `remaining` (opening + added - deducted - used)
-- `PUT /api/compensation` - Upsert single user balance
-- `PUT /api/compensation/bulk` - Bulk upsert multiple users
-- `used_comp_days` is always computed from roster grid, never stored (stays consistent)
+**Data Model Changes:**
+- New collection `comp_balance_year`: user_id, year, opening_base (default 20), carry_in, created_at, updated_at
+- New collection `comp_entries`: id, user_id, year, type ("ADD"/"DEDUCT"), days, note, created_by, created_by_name, created_at
+- Auto-initialization: When year is first accessed, carry_in is computed from previous year's remaining
 
-**Frontend:**
-- New `CompensationTable` component added below roster grid
-- Table columns: Employee, Opening, Added, Deducted, Used(C) (auto), Remaining (auto), Notes, Action
-- Inline editing for Opening/Added/Deducted/Notes
-- "Edited" badge on modified rows
-- "Save All (N)" bulk save button
-- Per-row save button
-- Month/Year selectors
+**Calculation Rules:**
+- opening_total = carry_in + 20 (fixed base each year)
+- added_total = sum of ADD entries
+- deducted_total = sum of DEDUCT entries
+- used_total = count of "C" cells in roster for entire year (Jan-Dec)
+- remaining = opening_total + added_total - deducted_total - used_total
+
+**Backend Endpoints:**
+- `GET /api/compensation?year=YYYY` - Returns all users' annual balances with entries history
+- `POST /api/compensation/entry` - Create ADD or DEDUCT entry (admin only, validates days>0 and note required)
+- `DELETE /api/compensation/entry/:id` - Delete entry (hard delete, admin only)
+
+**Frontend Changes:**
+- Year selector (2020-2040, default current year)
+- Read-only columns: Opening, Added, Deducted, Used (C), Remaining
+- Actions per row: Add button, Deduct button, History dropdown
+- Add/Deduct dialogs with days input and required note
+- Expandable history showing all entries with date, type, days, note, created_by
+- Delete button per entry in history
 - Totals row at bottom
-- Workers can only view their own compensation
 
 **Files Changed:**
-- `/app/backend/server.py`: Added CompensationBalance/CompensationUpdate models and 3 endpoints
-- `/app/frontend/src/components/CompensationTable.js`: New component
-- `/app/frontend/src/components/RoasterManagement.js`: Integrated CompensationTable
+- `/app/backend/server.py`: New CompensationBalanceYear/CompensationEntry models, 3 new endpoints, auto-initialization logic
+- `/app/frontend/src/components/CompensationTable.js`: Complete rewrite for annual system
 
 ---
 
