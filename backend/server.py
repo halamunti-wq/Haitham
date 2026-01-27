@@ -1962,12 +1962,13 @@ async def generate_roster_grid(request: RosterGenerateRequest, current_admin: Us
 
 # ============== ANNUAL COMPENSATION BALANCE ENDPOINTS ==============
 
-async def calculate_year_remaining(user_id: str, year: int, min_year: int = 2020) -> int:
+async def calculate_year_remaining(user_id: str, year: int, min_year: int = 2026) -> int:
     """
     Calculate remaining balance for a year using the formula:
-    remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)
+    remaining(Y) = 20 + added_total(Y) - deducted_total(Y) - used_total(Y) + remaining(Y-1)
     
     Recursively calculates remaining(Y-1) if needed.
+    min_year defaults to 2026 (system start year).
     """
     if year < min_year:
         return 0
@@ -1986,12 +1987,22 @@ async def calculate_year_remaining(user_id: str, year: int, min_year: int = 2020
     ).to_list(1000)
     deducted_total = sum(e.get("days", 0) for e in deduct_entries)
     
+    # Get used_total = COUNT of roster cells with code "C" for this user in this year
+    roster_data = await db.roster_grid.find(
+        {"user_id": user_id, "year": year},
+        {"_id": 0, "shifts": 1}
+    ).to_list(100)
+    used_total = 0
+    for roster in roster_data:
+        shifts = roster.get("shifts", {})
+        used_total += sum(1 for v in shifts.values() if v in ["compensation", "C"])
+    
     # Get remaining from previous year (recursive)
     prev_remaining = await calculate_year_remaining(user_id, year - 1, min_year)
     
-    # Formula: remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)
+    # Formula: remaining(Y) = 20 + added_total(Y) - deducted_total(Y) - used_total(Y) + remaining(Y-1)
     opening_total = 20  # Fixed each year
-    remaining = opening_total + added_total - deducted_total + prev_remaining
+    remaining = opening_total + added_total - deducted_total - used_total + prev_remaining
     
     return remaining
 
