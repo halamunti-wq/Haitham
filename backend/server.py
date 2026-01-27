@@ -472,6 +472,13 @@ class CompensationEntry(BaseModel):
     days: int
     note: str
 
+class CompensationDeductWithDates(BaseModel):
+    """Deduct compensation with specific roster dates"""
+    user_id: str
+    year: int
+    dates: List[str]  # List of "YYYY-MM-DD" strings
+    note: str
+
 class ErrorUpdate(BaseModel):
     description: Optional[str] = None
     severity: Optional[str] = None
