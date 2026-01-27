@@ -2501,11 +2501,12 @@ async def get_worker_compensation_years(
         if has_c:
             years_set.add(roster["year"])
     
-    # Always include current year (will auto-create on access)
-    years_set.add(current_year)
+    # Always include current year if within range (will auto-create on access)
+    if 2026 <= current_year <= 2040:
+        years_set.add(current_year)
     
-    # Filter out future years and sort descending
-    valid_years = sorted([y for y in years_set if y <= current_year], reverse=True)
+    # Filter: no future years, only within 2026-2040 range, sort descending
+    valid_years = sorted([y for y in years_set if y <= current_year and 2026 <= y <= 2040], reverse=True)
     
     return {"years": valid_years}
 
