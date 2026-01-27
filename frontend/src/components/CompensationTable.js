@@ -3,27 +3,37 @@ import axios from "axios";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Badge } from "./ui/badge";
-import { Save, Loader2, Calculator, RefreshCw } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "./ui/dialog";
+import { Label } from "./ui/label";
+import { 
+  Save, Loader2, Calculator, RefreshCw, Plus, Minus, History, 
+  Trash2, ChevronDown, ChevronUp, Calendar
+} from "lucide-react";
 import { toast } from "sonner";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
 
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
-];
-
 export default function CompensationTable({ user, token }) {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [balances, setBalances] = useState([]);
   const [totals, setTotals] = useState({});
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState({});
-  const [editedRows, setEditedRows] = useState({});
+  
+  // Entry dialog state
+  const [entryDialog, setEntryDialog] = useState(false);
+  const [entryType, setEntryType] = useState("ADD"); // "ADD" or "DEDUCT"
+  const [entryUserId, setEntryUserId] = useState(null);
+  const [entryUserName, setEntryUserName] = useState("");
+  const [entryDays, setEntryDays] = useState("");
+  const [entryNote, setEntryNote] = useState("");
+  const [submittingEntry, setSubmittingEntry] = useState(false);
+  
+  // History expanded state per user
+  const [expandedHistory, setExpandedHistory] = useState({});
   
   const isAdmin = user.role === "admin";
   
@@ -33,19 +43,18 @@ export default function CompensationTable({ user, token }) {
   
   // Years for selector
   const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 2040 - currentYear + 1 }, (_, i) => currentYear + i);
+  const years = Array.from({ length: 2040 - 2020 + 1 }, (_, i) => 2020 + i);
   
   // Fetch compensation data
   const fetchCompensation = useCallback(async () => {
     setLoading(true);
     try {
       const response = await axios.get(
-        `${API}/compensation?year=${selectedYear}&month=${selectedMonth}`,
+        `${API}/compensation?year=${selectedYear}`,
         config
       );
       setBalances(response.data.balances || []);
       setTotals(response.data.totals || {});
-      setEditedRows({});
     } catch (error) {
       console.error("Error fetching compensation:", error);
       let errorMsg = "Failed to load compensation data";
@@ -56,175 +65,112 @@ export default function CompensationTable({ user, token }) {
     } finally {
       setLoading(false);
     }
-  }, [selectedYear, selectedMonth, token]);
+  }, [selectedYear, token]);
   
   useEffect(() => {
     fetchCompensation();
   }, [fetchCompensation]);
   
-  // Handle field change
-  const handleFieldChange = (userId, field, value) => {
-    setEditedRows(prev => ({
-      ...prev,
-      [userId]: {
-        ...prev[userId],
-        [field]: field === "notes" ? value : parseInt(value) || 0
-      }
-    }));
+  // Open entry dialog
+  const openEntryDialog = (userId, userName, type) => {
+    setEntryUserId(userId);
+    setEntryUserName(userName);
+    setEntryType(type);
+    setEntryDays("");
+    setEntryNote("");
+    setEntryDialog(true);
   };
   
-  // Get current value (edited or original)
-  const getValue = (balance, field) => {
-    if (editedRows[balance.user_id] && editedRows[balance.user_id][field] !== undefined) {
-      return editedRows[balance.user_id][field];
+  // Submit entry
+  const handleSubmitEntry = async () => {
+    if (!entryDays || parseInt(entryDays) <= 0) {
+      toast.error("Days must be greater than 0");
+      return;
     }
-    return balance[field];
-  };
-  
-  // Check if row has been edited
-  const isRowEdited = (userId) => {
-    return editedRows[userId] && Object.keys(editedRows[userId]).length > 0;
-  };
-  
-  // Compute remaining with edits
-  const computeRemaining = (balance) => {
-    const opening = getValue(balance, "opening_balance");
-    const added = getValue(balance, "added");
-    const deducted = getValue(balance, "deducted");
-    const used = balance.used_comp_days;
-    return opening + added - deducted - used;
-  };
-  
-  // Save single row
-  const saveRow = async (balance) => {
-    const userId = balance.user_id;
-    setSaving(prev => ({ ...prev, [userId]: true }));
-    
-    try {
-      const data = {
-        user_id: userId,
-        year: selectedYear,
-        month: selectedMonth,
-        opening_balance: getValue(balance, "opening_balance"),
-        added: getValue(balance, "added"),
-        deducted: getValue(balance, "deducted"),
-        notes: getValue(balance, "notes")
-      };
-      
-      await axios.put(`${API}/compensation`, data, config);
-      
-      toast.success(`Saved compensation for ${balance.user_name}`);
-      
-      // Clear edited state for this row
-      setEditedRows(prev => {
-        const newState = { ...prev };
-        delete newState[userId];
-        return newState;
-      });
-      
-      // Refresh data
-      fetchCompensation();
-    } catch (error) {
-      console.error("Error saving compensation:", error);
-      let errorMsg = "Failed to save compensation";
-      if (error.response?.data?.detail) {
-        errorMsg = String(error.response.data.detail);
-      }
-      toast.error(errorMsg);
-    } finally {
-      setSaving(prev => ({ ...prev, [userId]: false }));
-    }
-  };
-  
-  // Bulk save all edited rows
-  const saveAllEdited = async () => {
-    const editedUserIds = Object.keys(editedRows);
-    if (editedUserIds.length === 0) {
-      toast.info("No changes to save");
+    if (!entryNote.trim()) {
+      toast.error("Note is required");
       return;
     }
     
-    setSaving(prev => {
-      const newState = { ...prev };
-      editedUserIds.forEach(id => newState[id] = true);
-      return newState;
-    });
-    
+    setSubmittingEntry(true);
     try {
-      const updates = editedUserIds.map(userId => {
-        const balance = balances.find(b => b.user_id === userId);
-        return {
-          user_id: userId,
-          year: selectedYear,
-          month: selectedMonth,
-          opening_balance: getValue(balance, "opening_balance"),
-          added: getValue(balance, "added"),
-          deducted: getValue(balance, "deducted"),
-          notes: getValue(balance, "notes")
-        };
-      });
+      await axios.post(`${API}/compensation/entry`, {
+        user_id: entryUserId,
+        year: selectedYear,
+        type: entryType,
+        days: parseInt(entryDays),
+        note: entryNote.trim()
+      }, config);
       
-      const response = await axios.put(`${API}/compensation/bulk`, updates, config);
-      
-      toast.success(`Saved ${response.data.updated_count} compensation records`);
-      
-      // Clear all edited states
-      setEditedRows({});
-      
-      // Refresh data
+      toast.success(`${entryType === "ADD" ? "Added" : "Deducted"} ${entryDays} days for ${entryUserName}`);
+      setEntryDialog(false);
       fetchCompensation();
     } catch (error) {
-      console.error("Error bulk saving compensation:", error);
-      let errorMsg = "Failed to save compensation";
+      console.error("Error creating entry:", error);
+      let errorMsg = "Failed to create entry";
       if (error.response?.data?.detail) {
         errorMsg = String(error.response.data.detail);
       }
       toast.error(errorMsg);
     } finally {
-      setSaving({});
+      setSubmittingEntry(false);
     }
   };
   
-  const hasEdits = Object.keys(editedRows).length > 0;
+  // Delete entry
+  const handleDeleteEntry = async (entryId, entryType, days, userName) => {
+    if (!confirm(`Delete ${entryType} ${days} days entry?`)) return;
+    
+    try {
+      await axios.delete(`${API}/compensation/entry/${entryId}`, config);
+      toast.success(`Deleted ${entryType} ${days} days entry for ${userName}`);
+      fetchCompensation();
+    } catch (error) {
+      console.error("Error deleting entry:", error);
+      let errorMsg = "Failed to delete entry";
+      if (error.response?.data?.detail) {
+        errorMsg = String(error.response.data.detail);
+      }
+      toast.error(errorMsg);
+    }
+  };
+  
+  // Toggle history expansion
+  const toggleHistory = (userId) => {
+    setExpandedHistory(prev => ({
+      ...prev,
+      [userId]: !prev[userId]
+    }));
+  };
+  
+  // Format date
+  const formatDate = (dateString) => {
+    if (!dateString) return "N/A";
+    const date = new Date(dateString);
+    return date.toLocaleDateString() + " " + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
 
   return (
     <Card className="mt-6" data-testid="compensation-table">
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <CardTitle className="flex items-center gap-2">
               <Calculator className="w-5 h-5" />
-              Compensation Balance
+              Annual Compensation Balance
             </CardTitle>
             <CardDescription>
-              Track compensation days per user. Used days are auto-calculated from roster &quot;C&quot; cells.
+              Track compensation days per user for {selectedYear}. Opening = 20 + carry-in from previous year.
             </CardDescription>
           </div>
           
           <div className="flex items-center gap-2">
-            {/* Month Selector */}
-            <Select 
-              value={String(selectedMonth)} 
-              onValueChange={(v) => setSelectedMonth(parseInt(v))}
-            >
-              <SelectTrigger className="w-[140px]" data-testid="comp-month-selector">
-                <SelectValue placeholder="Select month" />
-              </SelectTrigger>
-              <SelectContent>
-                {MONTH_NAMES.map((name, idx) => (
-                  <SelectItem key={idx + 1} value={String(idx + 1)}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
             {/* Year Selector */}
             <Select 
               value={String(selectedYear)} 
               onValueChange={(v) => setSelectedYear(parseInt(v))}
             >
-              <SelectTrigger className="w-[100px]" data-testid="comp-year-selector">
+              <SelectTrigger className="w-[120px]" data-testid="comp-year-selector">
                 <SelectValue placeholder="Year" />
               </SelectTrigger>
               <SelectContent>
@@ -246,18 +192,6 @@ export default function CompensationTable({ user, token }) {
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </Button>
-            
-            {/* Bulk Save Button (Admin only) */}
-            {isAdmin && hasEdits && (
-              <Button
-                onClick={saveAllEdited}
-                disabled={Object.values(saving).some(v => v)}
-                data-testid="comp-save-all-btn"
-              >
-                <Save className="w-4 h-4 mr-2" />
-                Save All ({Object.keys(editedRows).length})
-              </Button>
-            )}
           </div>
         </div>
       </CardHeader>
@@ -270,7 +204,7 @@ export default function CompensationTable({ user, token }) {
           </div>
         ) : balances.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
-            No compensation data found for {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
+            No compensation data found for {selectedYear}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -278,131 +212,184 @@ export default function CompensationTable({ user, token }) {
               <thead>
                 <tr className="bg-muted/50">
                   <th className="border p-2 text-left font-medium">Employee</th>
-                  <th className="border p-2 text-center font-medium w-24">Opening</th>
-                  <th className="border p-2 text-center font-medium w-24">Added</th>
-                  <th className="border p-2 text-center font-medium w-24">Deducted</th>
                   <th className="border p-2 text-center font-medium w-24">
-                    <span className="text-blue-600">Used (C)</span>
+                    <span title="20 base + carry-in from previous year">Opening</span>
+                  </th>
+                  <th className="border p-2 text-center font-medium w-20">
+                    <span className="text-green-600">Added</span>
+                  </th>
+                  <th className="border p-2 text-center font-medium w-20">
+                    <span className="text-orange-600">Deducted</span>
+                  </th>
+                  <th className="border p-2 text-center font-medium w-20">
+                    <span className="text-blue-600" title="Count of C cells in roster">Used (C)</span>
                   </th>
                   <th className="border p-2 text-center font-medium w-24">
-                    <span className="text-green-600">Remaining</span>
+                    <span className="text-purple-600">Remaining</span>
                   </th>
-                  <th className="border p-2 text-left font-medium">Notes</th>
-                  {isAdmin && <th className="border p-2 text-center font-medium w-20">Action</th>}
+                  {isAdmin && (
+                    <th className="border p-2 text-center font-medium w-40">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {balances.map(balance => {
-                  const remaining = computeRemaining(balance);
-                  const edited = isRowEdited(balance.user_id);
-                  const isSaving = saving[balance.user_id];
+                  const isExpanded = expandedHistory[balance.user_id];
+                  const hasEntries = balance.entries && balance.entries.length > 0;
                   
                   return (
-                    <tr 
-                      key={balance.user_id} 
-                      className={`hover:bg-muted/30 ${edited ? 'bg-yellow-50' : ''}`}
-                    >
-                      <td className="border p-2 font-medium">
-                        {balance.user_name}
-                        {edited && (
-                          <Badge variant="outline" className="ml-2 text-xs">
-                            Edited
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="border p-1 text-center">
-                        {isAdmin ? (
-                          <Input
-                            type="number"
-                            className="w-20 h-8 text-center mx-auto"
-                            value={getValue(balance, "opening_balance")}
-                            onChange={(e) => handleFieldChange(balance.user_id, "opening_balance", e.target.value)}
-                            data-testid={`comp-opening-${balance.user_id}`}
-                          />
-                        ) : (
-                          <span>{balance.opening_balance}</span>
-                        )}
-                      </td>
-                      <td className="border p-1 text-center">
-                        {isAdmin ? (
-                          <Input
-                            type="number"
-                            className="w-20 h-8 text-center mx-auto"
-                            value={getValue(balance, "added")}
-                            onChange={(e) => handleFieldChange(balance.user_id, "added", e.target.value)}
-                            data-testid={`comp-added-${balance.user_id}`}
-                          />
-                        ) : (
-                          <span>{balance.added}</span>
-                        )}
-                      </td>
-                      <td className="border p-1 text-center">
-                        {isAdmin ? (
-                          <Input
-                            type="number"
-                            className="w-20 h-8 text-center mx-auto"
-                            value={getValue(balance, "deducted")}
-                            onChange={(e) => handleFieldChange(balance.user_id, "deducted", e.target.value)}
-                            data-testid={`comp-deducted-${balance.user_id}`}
-                          />
-                        ) : (
-                          <span>{balance.deducted}</span>
-                        )}
-                      </td>
-                      <td className="border p-2 text-center">
-                        <Badge variant="secondary" className="bg-blue-100 text-blue-700">
-                          {balance.used_comp_days}
-                        </Badge>
-                      </td>
-                      <td className="border p-2 text-center">
-                        <Badge 
-                          variant={remaining >= 0 ? "default" : "destructive"}
-                          className={remaining >= 0 ? "bg-green-100 text-green-700" : ""}
-                        >
-                          {remaining}
-                        </Badge>
-                      </td>
-                      <td className="border p-1">
-                        {isAdmin ? (
-                          <Input
-                            type="text"
-                            className="h-8 text-sm"
-                            placeholder="Notes..."
-                            value={getValue(balance, "notes") || ""}
-                            onChange={(e) => handleFieldChange(balance.user_id, "notes", e.target.value)}
-                            data-testid={`comp-notes-${balance.user_id}`}
-                          />
-                        ) : (
-                          <span className="text-sm text-muted-foreground">{balance.notes}</span>
-                        )}
-                      </td>
-                      {isAdmin && (
-                        <td className="border p-1 text-center">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => saveRow(balance)}
-                            disabled={!edited || isSaving}
-                            data-testid={`comp-save-${balance.user_id}`}
-                          >
-                            {isSaving ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <Save className="w-4 h-4" />
-                            )}
-                          </Button>
+                    <React.Fragment key={balance.user_id}>
+                      <tr className="hover:bg-muted/30">
+                        <td className="border p-2 font-medium">
+                          {balance.user_name}
+                          <div className="text-xs text-muted-foreground">
+                            Base: 20 + Carry: {balance.carry_in}
+                          </div>
                         </td>
+                        <td className="border p-2 text-center">
+                          <Badge variant="outline" className="bg-gray-100">
+                            {balance.opening_total}
+                          </Badge>
+                        </td>
+                        <td className="border p-2 text-center">
+                          <Badge variant="secondary" className="bg-green-100 text-green-700">
+                            +{balance.added_total}
+                          </Badge>
+                        </td>
+                        <td className="border p-2 text-center">
+                          <Badge variant="secondary" className="bg-orange-100 text-orange-700">
+                            -{balance.deducted_total}
+                          </Badge>
+                        </td>
+                        <td className="border p-2 text-center">
+                          <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+                            {balance.used_total}
+                          </Badge>
+                        </td>
+                        <td className="border p-2 text-center">
+                          <Badge 
+                            variant={balance.remaining >= 0 ? "default" : "destructive"}
+                            className={balance.remaining >= 0 ? "bg-purple-100 text-purple-700" : ""}
+                          >
+                            {balance.remaining}
+                          </Badge>
+                        </td>
+                        {isAdmin && (
+                          <td className="border p-1 text-center">
+                            <div className="flex items-center justify-center gap-1 flex-wrap">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEntryDialog(balance.user_id, balance.user_name, "ADD")}
+                                className="text-green-600 hover:text-green-700 h-7 px-2"
+                                data-testid={`add-days-${balance.user_id}`}
+                              >
+                                <Plus className="w-3 h-3 mr-1" />
+                                Add
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEntryDialog(balance.user_id, balance.user_name, "DEDUCT")}
+                                className="text-orange-600 hover:text-orange-700 h-7 px-2"
+                                data-testid={`deduct-days-${balance.user_id}`}
+                              >
+                                <Minus className="w-3 h-3 mr-1" />
+                                Deduct
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => toggleHistory(balance.user_id)}
+                                className={`h-7 px-2 ${hasEntries ? '' : 'text-muted-foreground'}`}
+                                disabled={!hasEntries}
+                                data-testid={`history-${balance.user_id}`}
+                              >
+                                <History className="w-3 h-3 mr-1" />
+                                {balance.entries?.length || 0}
+                                {isExpanded ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                      
+                      {/* Expanded history row */}
+                      {isAdmin && isExpanded && hasEntries && (
+                        <tr>
+                          <td colSpan={7} className="border p-0 bg-muted/20">
+                            <div className="p-3">
+                              <div className="text-sm font-medium mb-2 flex items-center gap-2">
+                                <History className="w-4 h-4" />
+                                Entry History for {balance.user_name}
+                              </div>
+                              <div className="space-y-2 max-h-64 overflow-y-auto">
+                                {balance.entries.map((entry, idx) => (
+                                  <div 
+                                    key={entry.id || idx}
+                                    className={`flex items-center justify-between p-2 rounded text-sm ${
+                                      entry.type === "ADD" ? "bg-green-50 border border-green-200" : "bg-orange-50 border border-orange-200"
+                                    }`}
+                                  >
+                                    <div className="flex-1">
+                                      <div className="flex items-center gap-2">
+                                        <Badge 
+                                          variant="secondary"
+                                          className={entry.type === "ADD" ? "bg-green-200 text-green-800" : "bg-orange-200 text-orange-800"}
+                                        >
+                                          {entry.type === "ADD" ? "+" : "-"}{entry.days} days
+                                        </Badge>
+                                        <span className="text-muted-foreground">•</span>
+                                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                          <Calendar className="w-3 h-3" />
+                                          {formatDate(entry.created_at)}
+                                        </span>
+                                      </div>
+                                      <div className="mt-1 text-muted-foreground">
+                                        {entry.note}
+                                      </div>
+                                      <div className="text-xs text-muted-foreground mt-1">
+                                        By: {entry.created_by_name || "System"}
+                                      </div>
+                                    </div>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => handleDeleteEntry(entry.id, entry.type, entry.days, balance.user_name)}
+                                      className="text-destructive hover:text-destructive h-7 px-2"
+                                      data-testid={`delete-entry-${entry.id}`}
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </tr>
+                    </React.Fragment>
                   );
                 })}
               </tbody>
               <tfoot>
                 <tr className="bg-muted font-medium">
-                  <td className="border p-2">Totals</td>
-                  <td className="border p-2 text-center">{totals.total_opening || 0}</td>
-                  <td className="border p-2 text-center">{totals.total_added || 0}</td>
-                  <td className="border p-2 text-center">{totals.total_deducted || 0}</td>
+                  <td className="border p-2">Totals ({balances.length} users)</td>
+                  <td className="border p-2 text-center">
+                    <Badge variant="outline" className="bg-gray-100">
+                      {totals.total_opening || 0}
+                    </Badge>
+                  </td>
+                  <td className="border p-2 text-center">
+                    <Badge variant="secondary" className="bg-green-100 text-green-700">
+                      +{totals.total_added || 0}
+                    </Badge>
+                  </td>
+                  <td className="border p-2 text-center">
+                    <Badge variant="secondary" className="bg-orange-100 text-orange-700">
+                      -{totals.total_deducted || 0}
+                    </Badge>
+                  </td>
                   <td className="border p-2 text-center">
                     <Badge variant="secondary" className="bg-blue-100 text-blue-700">
                       {totals.total_used || 0}
@@ -411,18 +398,92 @@ export default function CompensationTable({ user, token }) {
                   <td className="border p-2 text-center">
                     <Badge 
                       variant={(totals.total_remaining || 0) >= 0 ? "default" : "destructive"}
-                      className={(totals.total_remaining || 0) >= 0 ? "bg-green-100 text-green-700" : ""}
+                      className={(totals.total_remaining || 0) >= 0 ? "bg-purple-100 text-purple-700" : ""}
                     >
                       {totals.total_remaining || 0}
                     </Badge>
                   </td>
-                  <td className="border p-2" colSpan={isAdmin ? 2 : 1}></td>
+                  {isAdmin && <td className="border p-2"></td>}
                 </tr>
               </tfoot>
             </table>
           </div>
         )}
       </CardContent>
+      
+      {/* Add/Deduct Entry Dialog */}
+      <Dialog open={entryDialog} onOpenChange={setEntryDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {entryType === "ADD" ? (
+                <>
+                  <Plus className="w-5 h-5 text-green-600" />
+                  Add Compensation Days
+                </>
+              ) : (
+                <>
+                  <Minus className="w-5 h-5 text-orange-600" />
+                  Deduct Compensation Days
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              {entryType === "ADD" 
+                ? `Add compensation days to ${entryUserName}'s balance for ${selectedYear}.`
+                : `Deduct compensation days from ${entryUserName}'s balance for ${selectedYear}.`
+              }
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="entry-days">Number of Days *</Label>
+              <Input
+                id="entry-days"
+                type="number"
+                min="1"
+                value={entryDays}
+                onChange={(e) => setEntryDays(e.target.value)}
+                placeholder="Enter days"
+                data-testid="entry-days-input"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="entry-note">Note * (required)</Label>
+              <Textarea
+                id="entry-note"
+                value={entryNote}
+                onChange={(e) => setEntryNote(e.target.value)}
+                placeholder="Enter reason for this entry..."
+                rows={3}
+                data-testid="entry-note-input"
+              />
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEntryDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSubmitEntry}
+              disabled={submittingEntry || !entryDays || !entryNote.trim()}
+              className={entryType === "ADD" ? "bg-green-600 hover:bg-green-700" : "bg-orange-600 hover:bg-orange-700"}
+              data-testid="confirm-entry-btn"
+            >
+              {submittingEntry ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : entryType === "ADD" ? (
+                <Plus className="w-4 h-4 mr-2" />
+              ) : (
+                <Minus className="w-4 h-4 mr-2" />
+              )}
+              {entryType === "ADD" ? "Add Days" : "Deduct Days"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
