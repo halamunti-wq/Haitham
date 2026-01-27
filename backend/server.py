@@ -2109,7 +2109,7 @@ async def get_annual_compensation(
             "total_opening": sum(r["opening_total"] for r in result),
             "total_added": sum(r["added_total"] for r in result),
             "total_deducted": sum(r["deducted_total"] for r in result),
-            "total_used": sum(r["used_total"] for r in result),
+            "total_prev_remaining": sum(r["prev_remaining"] for r in result),
             "total_remaining": sum(r["remaining"] for r in result)
         }
     }
