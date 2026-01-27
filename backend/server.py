@@ -2221,6 +2221,147 @@ async def delete_compensation_entry(
         "deleted_entry": entry
     }
 
+# ============== WORKER COMPENSATION ENDPOINTS ==============
+
+async def calculate_user_year_compensation(user_id: str, year: int) -> dict:
+    """Calculate compensation totals for a user for a specific year"""
+    # Get or create year balance
+    await ensure_year_balance_exists(user_id, year)
+    
+    # Get year balance
+    balance = await db.comp_balance_year.find_one(
+        {"user_id": user_id, "year": year},
+        {"_id": 0}
+    )
+    
+    opening_base = balance.get("opening_base", 20) if balance else 20
+    carry_in = balance.get("carry_in", 0) if balance else 0
+    opening_total = opening_base + carry_in
+    
+    # Get entries for this year
+    entries = await db.comp_entries.find(
+        {"user_id": user_id, "year": year},
+        {"_id": 0}
+    ).to_list(10000)
+    
+    added_total = sum(e.get("days", 0) for e in entries if e.get("type") == "ADD")
+    deducted_total = sum(e.get("days", 0) for e in entries if e.get("type") == "DEDUCT")
+    
+    # Count "C" cells in roster for the year
+    roster_data = await db.roster_grid.find(
+        {"user_id": user_id, "year": year},
+        {"_id": 0}
+    ).to_list(100)
+    
+    used_total = 0
+    for roster in roster_data:
+        shifts = roster.get("shifts", {})
+        used_total += sum(1 for v in shifts.values() if v in ["compensation", "C"])
+    
+    remaining = opening_total + added_total - deducted_total - used_total
+    
+    # Sort entries newest first
+    sorted_entries = sorted(entries, key=lambda x: x.get("created_at", ""), reverse=True)
+    
+    return {
+        "year": year,
+        "opening_base": opening_base,
+        "carry_in": carry_in,
+        "opening_total": opening_total,
+        "added_total": added_total,
+        "deducted_total": deducted_total,
+        "used_total": used_total,
+        "remaining": remaining,
+        "entries": sorted_entries
+    }
+
+@api_router.get("/compensation/me/years")
+async def get_worker_compensation_years(
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get list of years the worker can view compensation for.
+    Returns distinct years from comp_balance_year, comp_entries, and roster C cells.
+    Excludes future years.
+    """
+    user_id = current_user.id
+    current_year = datetime.now().year
+    
+    years_set = set()
+    
+    # Get years from comp_balance_year
+    balance_years = await db.comp_balance_year.find(
+        {"user_id": user_id},
+        {"_id": 0, "year": 1}
+    ).to_list(100)
+    for b in balance_years:
+        years_set.add(b["year"])
+    
+    # Get years from comp_entries
+    entry_years = await db.comp_entries.find(
+        {"user_id": user_id},
+        {"_id": 0, "year": 1}
+    ).to_list(10000)
+    for e in entry_years:
+        years_set.add(e["year"])
+    
+    # Get years from roster grid with "C" cells
+    roster_data = await db.roster_grid.find(
+        {"user_id": user_id},
+        {"_id": 0, "year": 1, "shifts": 1}
+    ).to_list(1000)
+    for roster in roster_data:
+        shifts = roster.get("shifts", {})
+        has_c = any(v in ["compensation", "C"] for v in shifts.values())
+        if has_c:
+            years_set.add(roster["year"])
+    
+    # Always include current year (will auto-create on access)
+    years_set.add(current_year)
+    
+    # Filter out future years and sort descending
+    valid_years = sorted([y for y in years_set if y <= current_year], reverse=True)
+    
+    return {"years": valid_years}
+
+@api_router.get("/compensation/me")
+async def get_worker_compensation(
+    year: int,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get worker's own compensation for a specific year.
+    Returns annual balance + entries list (newest first).
+    """
+    user_id = current_user.id
+    current_year = datetime.now().year
+    
+    # Validate year
+    if year < 2020 or year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    
+    # Block future years
+    if year > current_year:
+        raise HTTPException(status_code=403, detail="Future year not available")
+    
+    # Get available years for this user
+    years_response = await get_worker_compensation_years(current_user)
+    available_years = years_response["years"]
+    
+    if year not in available_years:
+        # Auto-create for current year
+        if year == current_year:
+            await ensure_year_balance_exists(user_id, year)
+        else:
+            raise HTTPException(status_code=404, detail=f"No compensation data found for year {year}")
+    
+    # Calculate compensation
+    result = await calculate_user_year_compensation(user_id, year)
+    result["user_id"] = user_id
+    result["user_name"] = current_user.name
+    
+    return result
+
 @api_router.put("/users/{user_id}/watch-group")
 async def update_user_watch_group(
     user_id: str, 
