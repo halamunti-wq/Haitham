@@ -2816,6 +2816,545 @@ async def get_performance_stats(user_id: str, current_admin: User = Depends(get_
         "total_shifts": len(shifts)
     }
 
+# ============== REQUEST SYSTEM ENDPOINTS ==============
+
+@api_router.post("/requests")
+async def create_request(
+    request_data: RequestCreate,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Create a new request (Broadcast/Swap/Compensate/Task).
+    Role rules:
+    - Admin can create: BROADCAST, TASK
+    - Worker can create: BROADCAST, SWAP, COMPENSATE
+    """
+    now = datetime.now(timezone.utc).isoformat()
+    req_type = request_data.type
+    
+    # Role-based permission check
+    if current_user.role == "admin":
+        if req_type not in [RequestType.BROADCAST, RequestType.TASK]:
+            raise HTTPException(status_code=403, detail="Admin can only create Broadcast or Task requests")
+    else:  # worker
+        if req_type not in [RequestType.BROADCAST, RequestType.SWAP, RequestType.COMPENSATE]:
+            raise HTTPException(status_code=403, detail="Worker can only create Broadcast, Swap, or Compensate requests")
+    
+    # Determine initial status and validate payload based on type
+    involved_user_ids = [current_user.id]
+    primary_target_user_id = request_data.primary_target_user_id
+    status = RequestStatus.PENDING_ADMIN
+    
+    if req_type == RequestType.BROADCAST:
+        # Validate broadcast payload
+        payload = request_data.payload
+        required_fields = ["title", "start_date", "end_date", "body"]
+        for field in required_fields:
+            if field not in payload or not payload[field]:
+                raise HTTPException(status_code=400, detail=f"Broadcast requires field: {field}")
+        
+        # Admin creates directly approved broadcasts
+        if current_user.role == "admin":
+            status = RequestStatus.COMPLETED
+        else:
+            status = RequestStatus.PENDING_ADMIN
+    
+    elif req_type == RequestType.SWAP:
+        # Validate swap payload
+        payload = request_data.payload
+        required_fields = ["my_date", "my_shift", "target_user_id", "target_date", "target_shift"]
+        for field in required_fields:
+            if field not in payload or not payload[field]:
+                raise HTTPException(status_code=400, detail=f"Swap requires field: {field}")
+        
+        # Validate shift codes (M/E/N/OFF/V only, no C)
+        valid_swap_codes = ["M", "E", "N", "OFF", "vacation", "V"]
+        if payload["my_shift"] not in valid_swap_codes:
+            raise HTTPException(status_code=400, detail=f"Invalid my_shift code. Allowed: M/E/N/OFF/V")
+        if payload["target_shift"] not in valid_swap_codes:
+            raise HTTPException(status_code=400, detail=f"Invalid target_shift code. Allowed: M/E/N/OFF/V")
+        
+        # Get target user info
+        target_user = await db.users.find_one({"id": payload["target_user_id"]}, {"_id": 0})
+        if not target_user:
+            raise HTTPException(status_code=404, detail="Target user not found")
+        
+        primary_target_user_id = payload["target_user_id"]
+        involved_user_ids.append(primary_target_user_id)
+        payload["target_user_name"] = target_user.get("name", "Unknown")
+        
+        # Swap starts with target worker approval
+        status = RequestStatus.PENDING_TARGET
+    
+    elif req_type == RequestType.COMPENSATE:
+        # Validate compensate payload
+        payload = request_data.payload
+        if "dates" not in payload or not payload["dates"]:
+            raise HTTPException(status_code=400, detail="Compensate requires dates array")
+        
+        dates = payload["dates"]
+        if len(dates) > 4:
+            raise HTTPException(status_code=400, detail="Maximum 4 days per compensate request")
+        
+        # Validate that selected dates have M/E/N shifts (working shifts only)
+        year = int(dates[0].split("-")[0]) if dates else datetime.now().year
+        for date_str in dates:
+            parts = date_str.split("-")
+            y, m, d = int(parts[0]), int(parts[1]), int(parts[2])
+            
+            roster = await db.roster_grid.find_one(
+                {"user_id": current_user.id, "year": y, "month": m},
+                {"_id": 0, "shifts": 1}
+            )
+            if roster:
+                shifts = roster.get("shifts", {})
+                day_shift = shifts.get(str(d), "")
+                if day_shift not in ["M", "E", "N"]:
+                    raise HTTPException(
+                        status_code=400, 
+                        detail=f"Date {date_str} is not a working shift (M/E/N). Cannot request compensation for OFF/V/C."
+                    )
+        
+        payload["year"] = year
+        status = RequestStatus.PENDING_ADMIN
+    
+    elif req_type == RequestType.TASK:
+        # Only admin can create tasks
+        if current_user.role != "admin":
+            raise HTTPException(status_code=403, detail="Only admin can create tasks")
+        
+        payload = request_data.payload
+        required_fields = ["worker_user_id", "title", "description", "due_date"]
+        for field in required_fields:
+            if field not in payload or not payload[field]:
+                raise HTTPException(status_code=400, detail=f"Task requires field: {field}")
+        
+        # Get worker info
+        worker = await db.users.find_one({"id": payload["worker_user_id"]}, {"_id": 0})
+        if not worker:
+            raise HTTPException(status_code=404, detail="Worker not found")
+        
+        primary_target_user_id = payload["worker_user_id"]
+        involved_user_ids.append(primary_target_user_id)
+        payload["worker_user_name"] = worker.get("name", "Unknown")
+        
+        status = RequestStatus.PENDING_WORKER
+    
+    # Create the request document
+    request_id = str(uuid.uuid4())
+    request_doc = {
+        "id": request_id,
+        "type": req_type.value,
+        "created_by": current_user.id,
+        "created_by_username": current_user.name,
+        "status": status.value,
+        "involved_user_ids": list(set(involved_user_ids)),
+        "primary_target_user_id": primary_target_user_id,
+        "payload": request_data.payload,
+        "admin_reason": None,
+        "worker_reason": None,
+        "created_at": now,
+        "updated_at": now,
+        "deleted": False
+    }
+    
+    await db.requests.insert_one(request_doc)
+    logger.info(f"Created {req_type.value} request {request_id} by {current_user.name}")
+    
+    # Return without _id
+    request_doc.pop("_id", None)
+    return {"ok": True, "request": request_doc}
+
+
+@api_router.get("/requests")
+async def get_requests(
+    type: Optional[str] = None,
+    q: Optional[str] = None,
+    username: Optional[str] = None,
+    mine: Optional[int] = None,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get historical requests with filters.
+    - Only shows requests where user is involved (unless admin searching)
+    - Admin can filter by username and keyword search
+    - Ordered by created_at DESC
+    """
+    query = {"deleted": {"$ne": True}}
+    
+    # Type filter
+    if type and type != "Total":
+        query["type"] = type
+    
+    # For workers, only show their involved requests
+    if current_user.role != "admin" or mine == 1:
+        query["involved_user_ids"] = current_user.id
+    
+    # Admin-only filters
+    if current_user.role == "admin":
+        if username:
+            # Search by involved username
+            users = await db.users.find(
+                {"name": {"$regex": username, "$options": "i"}},
+                {"_id": 0, "id": 1}
+            ).to_list(100)
+            user_ids = [u["id"] for u in users]
+            if user_ids:
+                query["involved_user_ids"] = {"$in": user_ids}
+            else:
+                return {"requests": [], "total": 0}
+        
+        if q:
+            # Keyword search in payload (title, body, description)
+            query["$or"] = [
+                {"payload.title": {"$regex": q, "$options": "i"}},
+                {"payload.body": {"$regex": q, "$options": "i"}},
+                {"payload.description": {"$regex": q, "$options": "i"}},
+                {"created_by_username": {"$regex": q, "$options": "i"}}
+            ]
+    
+    requests = await db.requests.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
+    
+    return {"requests": requests, "total": len(requests)}
+
+
+@api_router.get("/requests/pending")
+async def get_pending_requests(current_user: User = Depends(get_current_user)):
+    """
+    Get pending requests for dashboard popups.
+    - Worker: PENDING_TARGET (swap where I'm target) + PENDING_WORKER (tasks for me)
+    - Admin: PENDING_ADMIN (all types waiting for admin)
+    """
+    pending = []
+    
+    if current_user.role == "admin":
+        # Admin sees all PENDING_ADMIN requests
+        admin_pending = await db.requests.find(
+            {"status": RequestStatus.PENDING_ADMIN.value, "deleted": {"$ne": True}},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+        pending.extend(admin_pending)
+    else:
+        # Worker sees:
+        # 1. Swap requests where they are the target (PENDING_TARGET)
+        swap_pending = await db.requests.find(
+            {
+                "type": RequestType.SWAP.value,
+                "status": RequestStatus.PENDING_TARGET.value,
+                "primary_target_user_id": current_user.id,
+                "deleted": {"$ne": True}
+            },
+            {"_id": 0}
+        ).to_list(100)
+        pending.extend(swap_pending)
+        
+        # 2. Tasks assigned to them (PENDING_WORKER or PROCESSING)
+        task_pending = await db.requests.find(
+            {
+                "type": RequestType.TASK.value,
+                "status": {"$in": [RequestStatus.PENDING_WORKER.value, RequestStatus.PROCESSING.value]},
+                "primary_target_user_id": current_user.id,
+                "deleted": {"$ne": True}
+            },
+            {"_id": 0}
+        ).to_list(100)
+        pending.extend(task_pending)
+    
+    # Sort by created_at DESC
+    pending.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+    
+    return {"pending": pending, "count": len(pending)}
+
+
+@api_router.post("/requests/{request_id}/action")
+async def request_action(
+    request_id: str,
+    action_data: RequestAction,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Perform action on a request (approve/reject/edit_approve/start/complete/deactivate).
+    """
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Get the request
+    request = await db.requests.find_one({"id": request_id, "deleted": {"$ne": True}}, {"_id": 0})
+    if not request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    req_type = request["type"]
+    current_status = request["status"]
+    action = action_data.action
+    
+    update_fields = {"updated_at": now}
+    
+    # ============== BROADCAST ACTIONS ==============
+    if req_type == RequestType.BROADCAST.value:
+        if action == "approve":
+            if current_user.role != "admin":
+                raise HTTPException(status_code=403, detail="Only admin can approve broadcasts")
+            if current_status != RequestStatus.PENDING_ADMIN.value:
+                raise HTTPException(status_code=400, detail="Broadcast not pending admin approval")
+            update_fields["status"] = RequestStatus.COMPLETED.value
+            
+        elif action == "reject":
+            if current_user.role != "admin":
+                raise HTTPException(status_code=403, detail="Only admin can reject broadcasts")
+            if current_status != RequestStatus.PENDING_ADMIN.value:
+                raise HTTPException(status_code=400, detail="Broadcast not pending admin approval")
+            update_fields["status"] = RequestStatus.REJECTED.value
+            update_fields["admin_reason"] = action_data.reason or "Rejected by admin"
+            
+        elif action == "edit_approve":
+            if current_user.role != "admin":
+                raise HTTPException(status_code=403, detail="Only admin can edit and approve broadcasts")
+            if current_status != RequestStatus.PENDING_ADMIN.value:
+                raise HTTPException(status_code=400, detail="Broadcast not pending admin approval")
+            if action_data.edited_payload:
+                update_fields["payload"] = action_data.edited_payload
+            update_fields["status"] = RequestStatus.COMPLETED.value
+            
+        elif action == "deactivate":
+            if current_user.role != "admin":
+                raise HTTPException(status_code=403, detail="Only admin can deactivate broadcasts")
+            update_fields["status"] = RequestStatus.DEACTIVATED.value
+            update_fields["admin_reason"] = action_data.reason or "Deactivated by admin"
+        else:
+            raise HTTPException(status_code=400, detail=f"Invalid action for broadcast: {action}")
+    
+    # ============== SWAP ACTIONS ==============
+    elif req_type == RequestType.SWAP.value:
+        payload = request["payload"]
+        
+        if action == "approve":
+            if current_status == RequestStatus.PENDING_TARGET.value:
+                # Target worker approving -> send to admin
+                if current_user.id != request["primary_target_user_id"]:
+                    raise HTTPException(status_code=403, detail="Only target worker can approve at this stage")
+                update_fields["status"] = RequestStatus.PENDING_ADMIN.value
+                # Add admin to involved users
+                admins = await db.users.find({"role": "admin"}, {"_id": 0, "id": 1}).to_list(100)
+                admin_ids = [a["id"] for a in admins]
+                update_fields["involved_user_ids"] = list(set(request["involved_user_ids"] + admin_ids))
+                
+            elif current_status == RequestStatus.PENDING_ADMIN.value:
+                # Admin final approval -> execute swap
+                if current_user.role != "admin":
+                    raise HTTPException(status_code=403, detail="Only admin can give final approval")
+                
+                # Execute the swap in roster
+                requester_id = request["created_by"]
+                target_id = payload["target_user_id"]
+                
+                # Parse dates
+                my_date = payload["my_date"]  # "YYYY-MM-DD"
+                target_date = payload["target_date"]
+                
+                my_parts = my_date.split("-")
+                my_y, my_m, my_d = int(my_parts[0]), int(my_parts[1]), int(my_parts[2])
+                
+                target_parts = target_date.split("-")
+                t_y, t_m, t_d = int(target_parts[0]), int(target_parts[1]), int(target_parts[2])
+                
+                # Get current shifts
+                my_roster = await db.roster_grid.find_one(
+                    {"user_id": requester_id, "year": my_y, "month": my_m},
+                    {"_id": 0}
+                )
+                target_roster = await db.roster_grid.find_one(
+                    {"user_id": target_id, "year": t_y, "month": t_m},
+                    {"_id": 0}
+                )
+                
+                # Swap the shifts
+                my_shift_value = payload["my_shift"]
+                target_shift_value = payload["target_shift"]
+                
+                # Update requester's roster: set my_date to target's shift
+                await db.roster_grid.update_one(
+                    {"user_id": requester_id, "year": my_y, "month": my_m},
+                    {"$set": {f"shifts.{my_d}": target_shift_value}},
+                    upsert=True
+                )
+                
+                # Update target's roster: set target_date to requester's shift
+                await db.roster_grid.update_one(
+                    {"user_id": target_id, "year": t_y, "month": t_m},
+                    {"$set": {f"shifts.{t_d}": my_shift_value}},
+                    upsert=True
+                )
+                
+                update_fields["status"] = RequestStatus.COMPLETED.value
+                logger.info(f"Swap executed: {requester_id} <-> {target_id}")
+            else:
+                raise HTTPException(status_code=400, detail="Swap not in approvable state")
+                
+        elif action == "reject":
+            if current_status == RequestStatus.PENDING_TARGET.value:
+                # Target worker rejecting
+                if current_user.id != request["primary_target_user_id"]:
+                    raise HTTPException(status_code=403, detail="Only target worker can reject at this stage")
+                update_fields["status"] = RequestStatus.REJECTED.value
+                update_fields["worker_reason"] = action_data.reason or "Rejected by target worker"
+                
+            elif current_status == RequestStatus.PENDING_ADMIN.value:
+                # Admin rejecting
+                if current_user.role != "admin":
+                    raise HTTPException(status_code=403, detail="Only admin can reject at this stage")
+                update_fields["status"] = RequestStatus.REJECTED.value
+                update_fields["admin_reason"] = action_data.reason or "Rejected by admin"
+            else:
+                raise HTTPException(status_code=400, detail="Swap not in rejectable state")
+        else:
+            raise HTTPException(status_code=400, detail=f"Invalid action for swap: {action}")
+    
+    # ============== COMPENSATE ACTIONS ==============
+    elif req_type == RequestType.COMPENSATE.value:
+        if action == "approve":
+            if current_user.role != "admin":
+                raise HTTPException(status_code=403, detail="Only admin can approve compensate requests")
+            if current_status != RequestStatus.PENDING_ADMIN.value:
+                raise HTTPException(status_code=400, detail="Compensate not pending admin approval")
+            
+            payload = request["payload"]
+            dates = payload["dates"]
+            requester_id = request["created_by"]
+            requester_name = request["created_by_username"]
+            year = payload.get("year", int(dates[0].split("-")[0]))
+            
+            # Set selected dates to "C" in roster
+            for date_str in dates:
+                parts = date_str.split("-")
+                y, m, d = int(parts[0]), int(parts[1]), int(parts[2])
+                
+                await db.roster_grid.update_one(
+                    {"user_id": requester_id, "year": y, "month": m},
+                    {"$set": {f"shifts.{d}": "compensation"}},
+                    upsert=True
+                )
+            
+            # Create compensation DEDUCT entry
+            entry_id = str(uuid.uuid4())
+            comp_entry = {
+                "id": entry_id,
+                "user_id": requester_id,
+                "year": year,
+                "type": "DEDUCT",
+                "days": len(dates),
+                "note": f"Worker {requester_name} requested C days",
+                "created_by": current_user.id,
+                "created_by_name": current_user.name,
+                "created_at": now,
+                "linked_dates": dates
+            }
+            await db.comp_entries.insert_one(comp_entry)
+            
+            update_fields["status"] = RequestStatus.COMPLETED.value
+            logger.info(f"Compensate approved for {requester_name}: {len(dates)} days")
+            
+        elif action == "reject":
+            if current_user.role != "admin":
+                raise HTTPException(status_code=403, detail="Only admin can reject compensate requests")
+            if current_status != RequestStatus.PENDING_ADMIN.value:
+                raise HTTPException(status_code=400, detail="Compensate not pending admin approval")
+            update_fields["status"] = RequestStatus.REJECTED.value
+            update_fields["admin_reason"] = action_data.reason or "Rejected by admin"
+        else:
+            raise HTTPException(status_code=400, detail=f"Invalid action for compensate: {action}")
+    
+    # ============== TASK ACTIONS ==============
+    elif req_type == RequestType.TASK.value:
+        if action == "start":
+            if current_user.id != request["primary_target_user_id"]:
+                raise HTTPException(status_code=403, detail="Only assigned worker can start the task")
+            if current_status != RequestStatus.PENDING_WORKER.value:
+                raise HTTPException(status_code=400, detail="Task not pending worker start")
+            update_fields["status"] = RequestStatus.PROCESSING.value
+            if action_data.comment:
+                update_fields["payload.worker_comment"] = action_data.comment
+                
+        elif action == "reject":
+            if current_user.id != request["primary_target_user_id"]:
+                raise HTTPException(status_code=403, detail="Only assigned worker can reject the task")
+            if current_status != RequestStatus.PENDING_WORKER.value:
+                raise HTTPException(status_code=400, detail="Task not pending worker")
+            update_fields["status"] = RequestStatus.REJECTED.value
+            update_fields["worker_reason"] = action_data.reason or "Rejected by worker"
+            
+        elif action == "complete":
+            if current_user.id != request["primary_target_user_id"]:
+                raise HTTPException(status_code=403, detail="Only assigned worker can complete the task")
+            if current_status != RequestStatus.PROCESSING.value:
+                raise HTTPException(status_code=400, detail="Task not in processing state")
+            update_fields["status"] = RequestStatus.COMPLETED.value
+            if action_data.comment:
+                update_fields["payload.completion_comment"] = action_data.comment
+        else:
+            raise HTTPException(status_code=400, detail=f"Invalid action for task: {action}")
+    
+    else:
+        raise HTTPException(status_code=400, detail=f"Unknown request type: {req_type}")
+    
+    # Apply the update
+    await db.requests.update_one({"id": request_id}, {"$set": update_fields})
+    
+    # Fetch updated request
+    updated = await db.requests.find_one({"id": request_id}, {"_id": 0})
+    
+    logger.info(f"Request {request_id} action '{action}' by {current_user.name}")
+    return {"ok": True, "request": updated}
+
+
+@api_router.delete("/requests/{request_id}")
+async def delete_request(
+    request_id: str,
+    current_admin: User = Depends(get_current_admin)
+):
+    """Soft delete a request (admin only)."""
+    result = await db.requests.update_one(
+        {"id": request_id},
+        {"$set": {"deleted": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    logger.info(f"Request {request_id} soft-deleted by {current_admin.name}")
+    return {"ok": True, "message": "Request deleted"}
+
+
+@api_router.get("/requests/broadcasts/active")
+async def get_active_broadcasts(current_user: User = Depends(get_current_user)):
+    """
+    Get active (approved/completed) broadcasts for dashboard display.
+    Only shows broadcasts within their date range.
+    """
+    today = datetime.now().strftime("%Y-%m-%d")
+    
+    broadcasts = await db.requests.find(
+        {
+            "type": RequestType.BROADCAST.value,
+            "status": RequestStatus.COMPLETED.value,
+            "deleted": {"$ne": True},
+            "payload.start_date": {"$lte": today},
+            "payload.end_date": {"$gte": today}
+        },
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    return {"broadcasts": broadcasts}
+
+
+@api_router.get("/users/workers")
+async def get_workers(current_user: User = Depends(get_current_user)):
+    """Get all workers (for swap/task target selection)."""
+    workers = await db.users.find(
+        {"role": "worker"},
+        {"_id": 0, "password_hash": 0}
+    ).to_list(500)
+    return {"workers": workers}
+
+
 # Include the router
 app.include_router(api_router)
 
