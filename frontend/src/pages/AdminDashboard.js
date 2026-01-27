@@ -665,7 +665,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
           </TabsContent>
 
           <TabsContent value="broadcasts" className="space-y-4">
-            <EmployeeBroadcasts user={user} token={token} />
+            <RequestsTab user={user} token={token} onRosterRefresh={fetchData} />
           </TabsContent>
 
           <TabsContent value="achievements" className="space-y-4">
