@@ -457,23 +457,20 @@ class RosterGenerateRequest(BaseModel):
     watch: str  # A, B, C, D, E, F
     start_date: str  # YYYY-MM-DD format - cycle reference start date
 
-class CompensationBalance(BaseModel):
+class CompensationBalanceYear(BaseModel):
+    """Annual compensation balance per user"""
     user_id: str
     year: int
-    month: int
-    opening_balance: int = 0
-    added: int = 0
-    deducted: int = 0
-    notes: Optional[str] = ""
+    opening_base: int = 20  # Fixed base each year
+    carry_in: int = 0  # Carried from previous year's remaining
 
-class CompensationUpdate(BaseModel):
+class CompensationEntry(BaseModel):
+    """Entry for compensation add/deduct history"""
     user_id: str
     year: int
-    month: int
-    opening_balance: int = 0
-    added: int = 0
-    deducted: int = 0
-    notes: Optional[str] = ""
+    type: str  # "ADD" or "DEDUCT"
+    days: int
+    note: str
 
 class ErrorUpdate(BaseModel):
     description: Optional[str] = None
