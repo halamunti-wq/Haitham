@@ -24,9 +24,17 @@ export default function RoasterManagement({ user, token, workers }) {
   // Inline preview state
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [selectedPreviewFile, setSelectedPreviewFile] = useState(null);
+  
+  // Roster grid refresh trigger
+  const [rosterRefreshKey, setRosterRefreshKey] = useState(0);
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
+  };
+  
+  // Callback to refresh roster grid (used by CompensationTable after deduct)
+  const handleRosterRefresh = () => {
+    setRosterRefreshKey(prev => prev + 1);
   };
 
   useEffect(() => {
