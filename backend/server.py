@@ -2203,6 +2203,195 @@ async def create_compensation_entry(
         }
     }
 
+@api_router.post("/compensation/deduct-with-dates")
+async def create_deduct_with_dates(
+    request: CompensationDeductWithDates,
+    current_admin: User = Depends(get_current_admin)
+):
+    """
+    Create a DEDUCT compensation entry with specific roster dates.
+    Updates roster cells to "C" (compensation) for each selected date.
+    Admin only.
+    """
+    # Validate inputs
+    if request.year < 2020 or request.year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    
+    if not request.dates or len(request.dates) == 0:
+        raise HTTPException(status_code=400, detail="At least one date is required")
+    
+    if not request.note or not request.note.strip():
+        raise HTTPException(status_code=400, detail="Note is required")
+    
+    # Verify user exists
+    user = await db.users.find_one({"id": request.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Parse and validate dates
+    current_year = datetime.now().year
+    parsed_dates = []
+    for date_str in request.dates:
+        try:
+            parsed_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+            # Validate year matches
+            if parsed_date.year != request.year:
+                raise HTTPException(status_code=400, detail=f"Date {date_str} is not in year {request.year}")
+            # Block future years
+            if parsed_date.year > current_year:
+                raise HTTPException(status_code=400, detail=f"Cannot deduct for future year dates")
+            parsed_dates.append(parsed_date)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid date format: {date_str}. Use YYYY-MM-DD")
+    
+    # Remove duplicates and sort
+    parsed_dates = sorted(set(parsed_dates))
+    days_count = len(parsed_dates)
+    
+    # Ensure year balance exists
+    await ensure_year_balance_exists(request.user_id, request.year)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    entry_id = str(uuid.uuid4())
+    
+    # Update roster cells to "C" for each date
+    roster_updates = []
+    for date in parsed_dates:
+        year = date.year
+        month = date.month
+        day = date.day
+        
+        # Get existing roster for this month
+        existing = await db.roster_grid.find_one(
+            {"year": year, "month": month, "user_id": request.user_id},
+            {"_id": 0}
+        )
+        
+        if existing:
+            # Update existing shifts
+            shifts = existing.get("shifts", {})
+            shifts[str(day)] = "compensation"  # Use semantic value
+            
+            await db.roster_grid.update_one(
+                {"year": year, "month": month, "user_id": request.user_id},
+                {"$set": {"shifts": shifts, "updated_at": now}}
+            )
+        else:
+            # Create new roster entry
+            await db.roster_grid.insert_one({
+                "id": str(uuid.uuid4()),
+                "year": year,
+                "month": month,
+                "user_id": request.user_id,
+                "user_name": user["name"],
+                "watch_group": user.get("watch_group", ""),
+                "shifts": {str(day): "compensation"},
+                "created_at": now,
+                "updated_at": now
+            })
+        
+        roster_updates.append(f"{year}-{month:02d}-{day:02d}")
+    
+    # Create the compensation entry with linked dates
+    await db.comp_entries.insert_one({
+        "id": entry_id,
+        "user_id": request.user_id,
+        "year": request.year,
+        "type": "DEDUCT",
+        "days": days_count,
+        "note": request.note.strip(),
+        "linked_dates": [d.isoformat() for d in parsed_dates],  # Store linked dates
+        "created_by": current_admin.id,
+        "created_by_name": current_admin.name,
+        "created_at": now
+    })
+    
+    logger.info(f"Created DEDUCT entry with dates: {days_count} days for user {user['name']} by {current_admin.name}. Dates: {roster_updates}")
+    
+    return {
+        "ok": True,
+        "message": f"Deducted {days_count} days with roster updates",
+        "entry": {
+            "id": entry_id,
+            "user_id": request.user_id,
+            "user_name": user["name"],
+            "year": request.year,
+            "type": "DEDUCT",
+            "days": days_count,
+            "note": request.note.strip(),
+            "linked_dates": [d.isoformat() for d in parsed_dates],
+            "created_by": current_admin.id,
+            "created_by_name": current_admin.name,
+            "created_at": now
+        },
+        "roster_updates": roster_updates
+    }
+
+@api_router.get("/roster-grid/dates")
+async def get_roster_dates(
+    year: int,
+    month: int,
+    user_id: str,
+    current_admin: User = Depends(get_current_admin)
+):
+    """
+    Get roster dates for a specific user/month with their current codes.
+    Admin only. Used for deduct date picker.
+    """
+    import calendar
+    
+    if year < 2020 or year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if month < 1 or month > 12:
+        raise HTTPException(status_code=400, detail="Month must be between 1 and 12")
+    
+    # Verify user exists
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get roster data for this month
+    roster = await db.roster_grid.find_one(
+        {"year": year, "month": month, "user_id": user_id},
+        {"_id": 0}
+    )
+    
+    shifts = roster.get("shifts", {}) if roster else {}
+    days_in_month = calendar.monthrange(year, month)[1]
+    
+    # Map stored values to display codes
+    stored_to_display = {
+        "M": "M", "E": "E", "N": "N", "OFF": "OFF",
+        "vacation": "V", "compensation": "C",
+        "V": "V", "C": "C"
+    }
+    
+    dates = []
+    for day in range(1, days_in_month + 1):
+        date_str = f"{year}-{month:02d}-{day:02d}"
+        stored_value = shifts.get(str(day), "")
+        display_code = stored_to_display.get(stored_value, stored_value) if stored_value else "-"
+        
+        # Calculate weekday
+        date_obj = datetime(year, month, day)
+        weekday = date_obj.strftime("%a")
+        
+        dates.append({
+            "date": date_str,
+            "day": day,
+            "weekday": weekday,
+            "code": display_code,
+            "is_compensation": display_code == "C"
+        })
+    
+    return {
+        "year": year,
+        "month": month,
+        "user_id": user_id,
+        "user_name": user["name"],
+        "dates": dates
+    }
+
 @api_router.delete("/compensation/entry/{entry_id}")
 async def delete_compensation_entry(
     entry_id: str,
@@ -2211,6 +2400,7 @@ async def delete_compensation_entry(
     """
     Delete a compensation entry (hard delete).
     Admin only.
+    Note: Does not auto-revert roster cells - roster remains as executed.
     """
     # Find the entry
     entry = await db.comp_entries.find_one({"id": entry_id}, {"_id": 0})
