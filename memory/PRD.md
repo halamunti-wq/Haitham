@@ -29,6 +29,39 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 27, 2026 - Deduct-with-Dates Workflow ✅
+**Enhancement: Deduct compensation days with roster date selection**
+
+**Backend Endpoints:**
+- `GET /api/roster-grid/dates?year=&month=&user_id=` - Returns roster dates with current codes for date picker
+- `POST /api/compensation/deduct-with-dates` - Creates DEDUCT entry AND updates roster cells to "C"
+  - Body: `{ user_id, year, dates: ["YYYY-MM-DD", ...], note }`
+  - Validates: note required, dates not empty, dates in correct year, no future years
+  - Stores `linked_dates` in comp_entries for history
+  - Returns: `{ ok, entry, roster_updates }`
+
+**Frontend Changes:**
+- Deduct dialog now shows date picker grid from roster data
+- Month selector to browse different months
+- Visual date grid: 
+  - Already-C dates disabled (red)
+  - Selected dates highlighted (orange)
+  - Current roster codes shown per date
+- Auto-calculated days count shown
+- Note required
+- After submit: roster grid refreshes to show new "C" cells
+
+**Delete Entry Behavior:**
+- Deletes entry from comp_entries (affects balance calculation)
+- Does NOT auto-revert roster cells (roster remains as executed)
+
+**Files Changed:**
+- `/app/backend/server.py`: Added CompensationDeductWithDates model, 2 new endpoints
+- `/app/frontend/src/components/CompensationTable.js`: New deduct dialog with date picker
+- `/app/frontend/src/components/RoasterManagement.js`: Added roster refresh callback
+
+---
+
 ### January 27, 2026 - Worker Compensation Visibility + Years Dropdown ✅
 **Enhancement: Workers can now view their own compensation data**
 
@@ -55,7 +88,7 @@ Build a comprehensive shift worker management application with:
 
 **Data Model Changes:**
 - New collection `comp_balance_year`: user_id, year, opening_base (default 20), carry_in, created_at, updated_at
-- New collection `comp_entries`: id, user_id, year, type ("ADD"/"DEDUCT"), days, note, created_by, created_by_name, created_at
+- New collection `comp_entries`: id, user_id, year, type ("ADD"/"DEDUCT"), days, note, created_by, created_by_name, created_at, linked_dates (optional)
 - Auto-initialization: When year is first accessed, carry_in is computed from previous year's remaining
 
 **Calculation Rules:**
