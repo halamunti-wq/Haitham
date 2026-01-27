@@ -62,6 +62,36 @@ Build a comprehensive shift worker management application with:
 
 ---
 
+### January 27, 2026 - Compensation Carryover Formula & Admin Future Year Access ✅
+**Enhancement: Updated carryover formula and enabled admin future year planning**
+
+**Formula Updated:**
+- `remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)`
+- Recursive calculation from base year 2020
+- Opening base is always 20 per year (not carried over)
+- Previous year's `remaining` becomes this year's carryover (`prev_remaining`)
+
+**Backend Changes:**
+- `calculate_year_remaining()` - New recursive helper function
+- `GET /api/compensation?year=YYYY` - Admin can now access future years (up to 2050)
+- Worker endpoints still block future years with 403
+- Fixed `totals` response to use `total_prev_remaining` instead of non-existent `total_used`
+
+**Frontend Changes:**
+- Admin year selector now includes future years (current year + 2)
+- Workers still restricted to current and past years only
+
+**Testing Verification:**
+- Admin can query 2027 (future) - PASS
+- Worker gets 403 for 2027 (future) - PASS  
+- Carryover formula verified across 2024→2025→2026→2027 - PASS
+
+**Files Changed:**
+- `/app/backend/server.py`: Updated helper functions and GET /api/compensation endpoint
+- `/app/frontend/src/components/CompensationTable.js`: Admin years includes future years
+
+---
+
 ### January 27, 2026 - Worker Compensation Visibility + Years Dropdown ✅
 **Enhancement: Workers can now view their own compensation data**
 
@@ -91,12 +121,12 @@ Build a comprehensive shift worker management application with:
 - New collection `comp_entries`: id, user_id, year, type ("ADD"/"DEDUCT"), days, note, created_by, created_by_name, created_at, linked_dates (optional)
 - Auto-initialization: When year is first accessed, carry_in is computed from previous year's remaining
 
-**Calculation Rules:**
-- opening_total = carry_in + 20 (fixed base each year)
+**Calculation Rules (Updated):**
+- opening_total = 20 (fixed base each year)
 - added_total = sum of ADD entries
-- deducted_total = sum of DEDUCT entries
-- used_total = count of "C" cells in roster for entire year (Jan-Dec)
-- remaining = opening_total + added_total - deducted_total - used_total
+- deducted_total = sum of DEDUCT entries  
+- prev_remaining = remaining balance from previous year (recursive)
+- remaining = opening_total + added_total - deducted_total + prev_remaining
 
 **Backend Endpoints:**
 - `GET /api/compensation?year=YYYY` - Returns all users' annual balances with entries history (admin)
