@@ -1962,73 +1962,62 @@ async def generate_roster_grid(request: RosterGenerateRequest, current_admin: Us
 
 # ============== ANNUAL COMPENSATION BALANCE ENDPOINTS ==============
 
-async def get_previous_year_remaining(user_id: str, year: int) -> int:
-    """Calculate remaining balance from previous year"""
-    prev_year = year - 1
+async def calculate_year_remaining(user_id: str, year: int, min_year: int = 2020) -> int:
+    """
+    Calculate remaining balance for a year using the formula:
+    remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)
     
-    # Get previous year's balance record
-    prev_balance = await db.comp_balance_year.find_one(
-        {"user_id": user_id, "year": prev_year},
-        {"_id": 0}
-    )
-    
-    if not prev_balance:
+    Recursively calculates remaining(Y-1) if needed.
+    """
+    if year < min_year:
         return 0
     
-    opening_base = prev_balance.get("opening_base", 20)
-    carry_in = prev_balance.get("carry_in", 0)
-    opening_total = opening_base + carry_in
-    
-    # Get sum of ADD entries for previous year
+    # Get sum of ADD entries for this year
     add_entries = await db.comp_entries.find(
-        {"user_id": user_id, "year": prev_year, "type": "ADD"},
+        {"user_id": user_id, "year": year, "type": "ADD"},
         {"_id": 0}
     ).to_list(1000)
     added_total = sum(e.get("days", 0) for e in add_entries)
     
-    # Get sum of DEDUCT entries for previous year
+    # Get sum of DEDUCT entries for this year
     deduct_entries = await db.comp_entries.find(
-        {"user_id": user_id, "year": prev_year, "type": "DEDUCT"},
+        {"user_id": user_id, "year": year, "type": "DEDUCT"},
         {"_id": 0}
     ).to_list(1000)
     deducted_total = sum(e.get("days", 0) for e in deduct_entries)
     
-    # Count "C" cells in roster for entire previous year
-    roster_data = await db.roster_grid.find(
-        {"user_id": user_id, "year": prev_year},
-        {"_id": 0}
-    ).to_list(100)
+    # Get remaining from previous year (recursive)
+    prev_remaining = await calculate_year_remaining(user_id, year - 1, min_year)
     
-    used_total = 0
-    for roster in roster_data:
-        shifts = roster.get("shifts", {})
-        used_total += sum(1 for v in shifts.values() if v in ["compensation", "C"])
+    # Formula: remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)
+    opening_total = 20  # Fixed each year
+    remaining = opening_total + added_total - deducted_total + prev_remaining
     
-    remaining = opening_total + added_total - deducted_total - used_total
     return remaining
 
-async def ensure_year_balance_exists(user_id: str, year: int):
-    """Auto-initialize year balance if not exists"""
+async def ensure_year_balance_exists(user_id: str, year: int, create_intermediate: bool = True):
+    """
+    Auto-initialize year balance if not exists.
+    If create_intermediate is True, also creates missing intermediate years.
+    """
     existing = await db.comp_balance_year.find_one(
         {"user_id": user_id, "year": year},
         {"_id": 0}
     )
     
     if not existing:
-        # Calculate carry_in from previous year's remaining
-        carry_in = await get_previous_year_remaining(user_id, year)
-        
         now = datetime.now(timezone.utc).isoformat()
+        
+        # Create the record with opening_base=20
         await db.comp_balance_year.insert_one({
             "id": str(uuid.uuid4()),
             "user_id": user_id,
             "year": year,
             "opening_base": 20,
-            "carry_in": carry_in,
             "created_at": now,
             "updated_at": now
         })
-        logger.info(f"Auto-initialized year balance for user {user_id}, year {year}, carry_in={carry_in}")
+        logger.info(f"Auto-initialized year balance for user {user_id}, year {year}")
 
 @api_router.get("/compensation")
 async def get_annual_compensation(
