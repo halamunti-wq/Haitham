@@ -29,6 +29,27 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### January 27, 2026 - Worker Compensation Visibility + Years Dropdown ✅
+**Enhancement: Workers can now view their own compensation data**
+
+**Backend Endpoints:**
+- `GET /api/compensation/me/years` - Returns list of years worker can view (from comp_balance_year, comp_entries, roster C cells). Excludes future years.
+- `GET /api/compensation/me?year=YYYY` - Returns worker's own compensation for a year. Returns 403 for future years, 404 for years with no data.
+- Auto-creates current year record on first access
+
+**Frontend Changes:**
+- Worker view: "My Compensation Balance" title
+- Year dropdown built from `/api/compensation/me/years` response (only available years, no future)
+- Balance summary cards: Opening, Added, Deducted, Used, Remaining
+- Entry history list (read-only, no Add/Deduct/Delete buttons)
+- Admin view unchanged (full access)
+
+**Files Changed:**
+- `/app/backend/server.py`: Added 2 new worker endpoints + helper functions
+- `/app/frontend/src/components/CompensationTable.js`: Separate worker/admin views
+
+---
+
 ### January 27, 2026 - Annual Compensation System with Carryover + Entry History ✅
 **Major Refactor: Replaced monthly balance with annual balance system**
 
@@ -45,22 +66,18 @@ Build a comprehensive shift worker management application with:
 - remaining = opening_total + added_total - deducted_total - used_total
 
 **Backend Endpoints:**
-- `GET /api/compensation?year=YYYY` - Returns all users' annual balances with entries history
-- `POST /api/compensation/entry` - Create ADD or DEDUCT entry (admin only, validates days>0 and note required)
-- `DELETE /api/compensation/entry/:id` - Delete entry (hard delete, admin only)
+- `GET /api/compensation?year=YYYY` - Returns all users' annual balances with entries history (admin)
+- `POST /api/compensation/entry` - Create ADD or DEDUCT entry (admin only)
+- `DELETE /api/compensation/entry/:id` - Delete entry (admin only)
 
 **Frontend Changes:**
-- Year selector (2020-2040, default current year)
-- Read-only columns: Opening, Added, Deducted, Used (C), Remaining
-- Actions per row: Add button, Deduct button, History dropdown
-- Add/Deduct dialogs with days input and required note
-- Expandable history showing all entries with date, type, days, note, created_by
-- Delete button per entry in history
-- Totals row at bottom
+- Admin: Year selector (2020-2040), Add/Deduct buttons, History dropdown with delete
+- Worker: Read-only view with balance cards and entry history
+- Totals row at bottom (admin view)
 
 **Files Changed:**
-- `/app/backend/server.py`: New CompensationBalanceYear/CompensationEntry models, 3 new endpoints, auto-initialization logic
-- `/app/frontend/src/components/CompensationTable.js`: Complete rewrite for annual system
+- `/app/backend/server.py`: CompensationBalanceYear/CompensationEntry models, 5 endpoints
+- `/app/frontend/src/components/CompensationTable.js`: Complete rewrite with worker/admin views
 
 ---
 
