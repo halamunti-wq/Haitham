@@ -18,6 +18,7 @@ Build a comprehensive shift worker management application with:
 - **Shift Swaps:** Multi-stage approval process with edit/delete history
 - **Messaging:** Broadcast messages (admin) + Private messages (all users)
 - **Performance:** Point-based system with grades (A-F), achievements tracking
+- **Requests System:** Unified request system with Broadcast, Swap, Compensate, and Task workflows
 
 ## Technology Stack
 - **Frontend:** React, TailwindCSS, Shadcn/UI, Axios
@@ -28,6 +29,70 @@ Build a comprehensive shift worker management application with:
 ---
 
 ## What's Been Implemented
+
+### January 27, 2026 - Requests Tab System ✅
+**Phase 5 / Step 6: Complete Request Management System**
+
+**Backend - Request Model & Endpoints:**
+- New `requests` collection with unified model:
+  - Fields: id, type, created_by, status, involved_user_ids, primary_target_user_id, payload, admin_reason, worker_reason, created_at, updated_at, deleted (soft delete)
+  - Types: BROADCAST, SWAP, COMPENSATE, TASK
+  - Statuses: PENDING_TARGET, PENDING_ADMIN, PENDING_WORKER, PROCESSING, COMPLETED, REJECTED, CANCELED, DEACTIVATED
+
+**API Endpoints:**
+- `POST /api/requests` - Create request (role-based: Admin=Broadcast+Task, Worker=Broadcast+Swap+Compensate)
+- `GET /api/requests` - Historical list with filters (type, username, keyword search for admin)
+- `GET /api/requests/pending` - Pending items for dashboard popups
+- `POST /api/requests/:id/action` - Perform action (approve/reject/edit_approve/start/complete/deactivate)
+- `DELETE /api/requests/:id` - Soft delete (admin only)
+- `GET /api/requests/broadcasts/active` - Active broadcasts for dashboard
+- `GET /api/users/workers` - Worker list for selection dropdowns
+
+**Frontend - RequestsTab Component:**
+- New Request section with 4 themed buttons:
+  - Broadcast (Yellow) - Admin + Worker
+  - Swap (Green) - Worker only
+  - Compensate (Blue) - Worker only
+  - Task (Red) - Admin only
+- Historical section with filters and request cards showing theme colors, status badges, action buttons
+
+**Workflows Implemented:**
+
+A) **Broadcast (Yellow):**
+- Worker creates → PENDING_ADMIN → Admin approve/reject/edit-then-approve
+- Admin creates → auto COMPLETED
+- Admin can deactivate with reason
+
+B) **Swap (Green):**
+- Worker selects: my_date+shift, target_user+date+shift (M/E/N/OFF/V only, no C)
+- Flow: PENDING_TARGET → target approves → PENDING_ADMIN → admin approves → COMPLETED
+- On final approval: roster cells swapped
+
+C) **Compensate (Blue):**
+- Worker selects working shifts only (M/E/N), max 4 days
+- Flow: PENDING_ADMIN → admin approves → COMPLETED
+- On approval: roster set to "C" + DEDUCT entry created with note "Worker <name> requested C days"
+
+D) **Task (Red):**
+- Admin creates with: worker, title, description, due_date
+- Flow: PENDING_WORKER → worker Start/Reject → PROCESSING → worker Complete → COMPLETED
+
+**Files Changed:**
+- `/app/backend/server.py`: Added Request models, 7 new endpoints
+- `/app/frontend/src/components/RequestsTab.js`: New component (~750 lines)
+- `/app/frontend/src/pages/AdminDashboard.js`: Imported RequestsTab
+- `/app/frontend/src/pages/WorkerDashboard.js`: Imported RequestsTab
+
+---
+
+### January 27, 2026 - Compensation System Updates ✅
+**Updates to compensation formula and year range**
+
+- `used_total` = COUNT of roster "C" cells (display only, does NOT affect remaining)
+- Formula: `remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)`
+- Year range: 2026-2040 (admin can view future years, workers blocked)
+
+---
 
 ### January 27, 2026 - Deduct-with-Dates Workflow ✅
 **Enhancement: Deduct compensation days with roster date selection**
