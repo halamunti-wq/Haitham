@@ -479,6 +479,36 @@ class CompensationDeductWithDates(BaseModel):
     dates: List[str]  # List of "YYYY-MM-DD" strings
     note: str
 
+# ============== REQUEST SYSTEM MODELS ==============
+class RequestType(str, Enum):
+    BROADCAST = "BROADCAST"
+    SWAP = "SWAP"
+    COMPENSATE = "COMPENSATE"
+    TASK = "TASK"
+
+class RequestStatus(str, Enum):
+    PENDING_TARGET = "PENDING_TARGET"      # Swap: waiting for target worker
+    PENDING_ADMIN = "PENDING_ADMIN"        # Waiting for admin approval
+    PENDING_WORKER = "PENDING_WORKER"      # Task: waiting for worker to start
+    PROCESSING = "PROCESSING"              # Task: worker started
+    COMPLETED = "COMPLETED"                # Approved/finished
+    REJECTED = "REJECTED"                  # Rejected by target/admin/worker
+    CANCELED = "CANCELED"                  # Auto-canceled (e.g., task due date passed)
+    DEACTIVATED = "DEACTIVATED"            # Admin deactivated (broadcast)
+
+class RequestCreate(BaseModel):
+    """Create a new request"""
+    type: RequestType
+    payload: dict  # Type-specific data
+    primary_target_user_id: Optional[str] = None  # For swap/task
+
+class RequestAction(BaseModel):
+    """Action on a request (approve/reject/etc)"""
+    action: str  # "approve", "reject", "edit_approve", "start", "complete", "deactivate"
+    reason: Optional[str] = None  # For reject/deactivate
+    edited_payload: Optional[dict] = None  # For edit_approve
+    comment: Optional[str] = None  # For task start/complete
+
 class ErrorUpdate(BaseModel):
     description: Optional[str] = None
     severity: Optional[str] = None
