@@ -2026,11 +2026,20 @@ async def get_annual_compensation(
 ):
     """
     Get annual compensation balance for all users (admin) or just current user (worker).
-    Auto-initializes year balance if not exists.
+    
+    Formula: remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)
+    
+    Admin can access future years. Workers are blocked from future years.
     """
     # Validate inputs
-    if year < 2020 or year > 2040:
-        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    if year < 2020 or year > 2050:
+        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2050")
+    
+    current_year = datetime.now().year
+    
+    # Workers cannot access future years
+    if current_user.role != "admin" and year > current_year:
+        raise HTTPException(status_code=403, detail="Future year not available")
     
     # Get users - admin sees all, workers see only themselves
     if current_user.role == "admin":
@@ -2041,13 +2050,6 @@ async def get_annual_compensation(
     # Ensure year balance exists for all users
     for user in users:
         await ensure_year_balance_exists(user["id"], year)
-    
-    # Get all year balances
-    year_balances = await db.comp_balance_year.find(
-        {"year": year},
-        {"_id": 0}
-    ).to_list(1000)
-    balance_map = {b["user_id"]: b for b in year_balances}
     
     # Get all entries for the year
     all_entries = await db.comp_entries.find(
@@ -2063,37 +2065,24 @@ async def get_annual_compensation(
             entries_by_user[uid] = []
         entries_by_user[uid].append(entry)
     
-    # Get roster data for entire year to count "C" cells
-    roster_data = await db.roster_grid.find(
-        {"year": year},
-        {"_id": 0}
-    ).to_list(10000)
-    
-    # Create map of user_id -> total "C" cells for the year
-    used_map = {}
-    for roster in roster_data:
-        user_id = roster.get("user_id")
-        shifts = roster.get("shifts", {})
-        c_count = sum(1 for v in shifts.values() if v in ["compensation", "C"])
-        used_map[user_id] = used_map.get(user_id, 0) + c_count
-    
-    # Build response for each user
+    # Build response for each user using the new formula
     result = []
     for user in users:
         user_id = user["id"]
-        balance = balance_map.get(user_id, {})
         user_entries = entries_by_user.get(user_id, [])
         
-        opening_base = balance.get("opening_base", 20)
-        carry_in = balance.get("carry_in", 0)
-        opening_total = opening_base + carry_in
+        # opening_total is always 20 (fixed each year)
+        opening_total = 20
         
-        # Calculate added and deducted from entries
+        # Calculate added and deducted from entries for THIS year
         added_total = sum(e.get("days", 0) for e in user_entries if e.get("type") == "ADD")
         deducted_total = sum(e.get("days", 0) for e in user_entries if e.get("type") == "DEDUCT")
         
-        used_total = used_map.get(user_id, 0)
-        remaining = opening_total + added_total - deducted_total - used_total
+        # Calculate remaining from previous year (recursive)
+        prev_remaining = await calculate_year_remaining(user_id, year - 1)
+        
+        # Formula: remaining(Y) = 20 + added_total(Y) - deducted_total(Y) + remaining(Y-1)
+        remaining = opening_total + added_total - deducted_total + prev_remaining
         
         # Sort entries by created_at (newest first)
         sorted_entries = sorted(user_entries, key=lambda x: x.get("created_at", ""), reverse=True)
@@ -2102,12 +2091,10 @@ async def get_annual_compensation(
             "user_id": user_id,
             "user_name": user.get("name", "Unknown"),
             "year": year,
-            "opening_base": opening_base,
-            "carry_in": carry_in,
             "opening_total": opening_total,
             "added_total": added_total,
             "deducted_total": deducted_total,
-            "used_total": used_total,
+            "prev_remaining": prev_remaining,
             "remaining": remaining,
             "entries": sorted_entries
         })
