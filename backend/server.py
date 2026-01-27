@@ -2521,9 +2521,9 @@ async def get_worker_compensation(
     user_id = current_user.id
     current_year = datetime.now().year
     
-    # Validate year
-    if year < 2020 or year > 2040:
-        raise HTTPException(status_code=400, detail="Year must be between 2020 and 2040")
+    # Validate year - range is 2026-2040
+    if year < 2026 or year > 2040:
+        raise HTTPException(status_code=400, detail="Year must be between 2026 and 2040")
     
     # Block future years
     if year > current_year:
