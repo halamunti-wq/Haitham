@@ -8,16 +8,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Badge } from "./ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "./ui/dialog";
 import { Label } from "./ui/label";
+import { Checkbox } from "./ui/checkbox";
 import { 
   Loader2, Calculator, RefreshCw, Plus, Minus, History, 
-  Trash2, ChevronDown, ChevronUp, Calendar
+  Trash2, ChevronDown, ChevronUp, Calendar, CalendarDays
 } from "lucide-react";
 import { toast } from "sonner";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
 
-export default function CompensationTable({ user, token }) {
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"
+];
+
+export default function CompensationTable({ user, token, onRosterRefresh }) {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [availableYears, setAvailableYears] = useState([]);
   const [balances, setBalances] = useState([]);
@@ -26,14 +32,24 @@ export default function CompensationTable({ user, token }) {
   const [loading, setLoading] = useState(false);
   const [loadingYears, setLoadingYears] = useState(false);
   
-  // Entry dialog state
-  const [entryDialog, setEntryDialog] = useState(false);
-  const [entryType, setEntryType] = useState("ADD");
-  const [entryUserId, setEntryUserId] = useState(null);
-  const [entryUserName, setEntryUserName] = useState("");
-  const [entryDays, setEntryDays] = useState("");
-  const [entryNote, setEntryNote] = useState("");
-  const [submittingEntry, setSubmittingEntry] = useState(false);
+  // Add entry dialog state
+  const [addDialog, setAddDialog] = useState(false);
+  const [addUserId, setAddUserId] = useState(null);
+  const [addUserName, setAddUserName] = useState("");
+  const [addDays, setAddDays] = useState("");
+  const [addNote, setAddNote] = useState("");
+  const [submittingAdd, setSubmittingAdd] = useState(false);
+  
+  // Deduct dialog state
+  const [deductDialog, setDeductDialog] = useState(false);
+  const [deductUserId, setDeductUserId] = useState(null);
+  const [deductUserName, setDeductUserName] = useState("");
+  const [deductMonth, setDeductMonth] = useState(new Date().getMonth() + 1);
+  const [deductDates, setDeductDates] = useState([]);
+  const [selectedDates, setSelectedDates] = useState([]);
+  const [deductNote, setDeductNote] = useState("");
+  const [loadingDates, setLoadingDates] = useState(false);
+  const [submittingDeduct, setSubmittingDeduct] = useState(false);
   
   // History expanded state per user
   const [expandedHistory, setExpandedHistory] = useState({});
@@ -44,9 +60,9 @@ export default function CompensationTable({ user, token }) {
     headers: { Authorization: `Bearer ${token}` }
   };
   
-  // Admin years (all years from 2020-2040)
+  // Admin years (all years from 2020-current)
   const currentYear = new Date().getFullYear();
-  const adminYears = Array.from({ length: 2040 - 2020 + 1 }, (_, i) => 2020 + i);
+  const adminYears = Array.from({ length: currentYear - 2020 + 1 }, (_, i) => 2020 + i).reverse();
   
   // Fetch available years for worker
   const fetchWorkerYears = useCallback(async () => {
@@ -58,7 +74,6 @@ export default function CompensationTable({ user, token }) {
       const years = response.data.years || [];
       setAvailableYears(years);
       
-      // Set default to current year if available, otherwise first available
       if (years.length > 0) {
         if (years.includes(currentYear)) {
           setSelectedYear(currentYear);
@@ -79,7 +94,6 @@ export default function CompensationTable({ user, token }) {
     setLoading(true);
     try {
       if (isAdmin) {
-        // Admin: fetch all users
         const response = await axios.get(
           `${API}/compensation?year=${selectedYear}`,
           config
@@ -88,7 +102,6 @@ export default function CompensationTable({ user, token }) {
         setTotals(response.data.totals || {});
         setWorkerData(null);
       } else {
-        // Worker: fetch own data
         const response = await axios.get(
           `${API}/compensation/me?year=${selectedYear}`,
           config
@@ -111,69 +124,153 @@ export default function CompensationTable({ user, token }) {
     }
   }, [selectedYear, token, isAdmin]);
   
-  // Initial load
   useEffect(() => {
     if (!isAdmin) {
       fetchWorkerYears();
     }
   }, [fetchWorkerYears, isAdmin]);
   
-  // Fetch data when year changes
   useEffect(() => {
     if (isAdmin || availableYears.length > 0) {
       fetchCompensation();
     }
   }, [fetchCompensation, isAdmin, availableYears]);
   
-  // Open entry dialog
-  const openEntryDialog = (userId, userName, type) => {
-    setEntryUserId(userId);
-    setEntryUserName(userName);
-    setEntryType(type);
-    setEntryDays("");
-    setEntryNote("");
-    setEntryDialog(true);
+  // Open Add dialog
+  const openAddDialog = (userId, userName) => {
+    setAddUserId(userId);
+    setAddUserName(userName);
+    setAddDays("");
+    setAddNote("");
+    setAddDialog(true);
   };
   
-  // Submit entry
-  const handleSubmitEntry = async () => {
-    if (!entryDays || parseInt(entryDays) <= 0) {
+  // Submit Add entry
+  const handleSubmitAdd = async () => {
+    if (!addDays || parseInt(addDays) <= 0) {
       toast.error("Days must be greater than 0");
       return;
     }
-    if (!entryNote.trim()) {
+    if (!addNote.trim()) {
       toast.error("Note is required");
       return;
     }
     
-    setSubmittingEntry(true);
+    setSubmittingAdd(true);
     try {
       await axios.post(`${API}/compensation/entry`, {
-        user_id: entryUserId,
+        user_id: addUserId,
         year: selectedYear,
-        type: entryType,
-        days: parseInt(entryDays),
-        note: entryNote.trim()
+        type: "ADD",
+        days: parseInt(addDays),
+        note: addNote.trim()
       }, config);
       
-      toast.success(`${entryType === "ADD" ? "Added" : "Deducted"} ${entryDays} days for ${entryUserName}`);
-      setEntryDialog(false);
+      toast.success(`Added ${addDays} days for ${addUserName}`);
+      setAddDialog(false);
       fetchCompensation();
     } catch (error) {
-      console.error("Error creating entry:", error);
-      let errorMsg = "Failed to create entry";
+      console.error("Error creating add entry:", error);
+      let errorMsg = "Failed to add days";
       if (error.response?.data?.detail) {
         errorMsg = String(error.response.data.detail);
       }
       toast.error(errorMsg);
     } finally {
-      setSubmittingEntry(false);
+      setSubmittingAdd(false);
+    }
+  };
+  
+  // Open Deduct dialog
+  const openDeductDialog = (userId, userName) => {
+    setDeductUserId(userId);
+    setDeductUserName(userName);
+    setDeductMonth(new Date().getMonth() + 1);
+    setDeductDates([]);
+    setSelectedDates([]);
+    setDeductNote("");
+    setDeductDialog(true);
+  };
+  
+  // Fetch roster dates for deduct picker
+  const fetchDeductDates = useCallback(async () => {
+    if (!deductDialog || !deductUserId) return;
+    
+    setLoadingDates(true);
+    try {
+      const response = await axios.get(
+        `${API}/roster-grid/dates?year=${selectedYear}&month=${deductMonth}&user_id=${deductUserId}`,
+        config
+      );
+      setDeductDates(response.data.dates || []);
+      setSelectedDates([]);
+    } catch (error) {
+      console.error("Error fetching dates:", error);
+      toast.error("Failed to load roster dates");
+      setDeductDates([]);
+    } finally {
+      setLoadingDates(false);
+    }
+  }, [deductDialog, deductUserId, selectedYear, deductMonth, token]);
+  
+  useEffect(() => {
+    fetchDeductDates();
+  }, [fetchDeductDates]);
+  
+  // Toggle date selection
+  const toggleDateSelection = (dateStr) => {
+    setSelectedDates(prev => {
+      if (prev.includes(dateStr)) {
+        return prev.filter(d => d !== dateStr);
+      } else {
+        return [...prev, dateStr];
+      }
+    });
+  };
+  
+  // Submit Deduct with dates
+  const handleSubmitDeduct = async () => {
+    if (selectedDates.length === 0) {
+      toast.error("Select at least one date");
+      return;
+    }
+    if (!deductNote.trim()) {
+      toast.error("Note is required");
+      return;
+    }
+    
+    setSubmittingDeduct(true);
+    try {
+      await axios.post(`${API}/compensation/deduct-with-dates`, {
+        user_id: deductUserId,
+        year: selectedYear,
+        dates: selectedDates,
+        note: deductNote.trim()
+      }, config);
+      
+      toast.success(`Deducted ${selectedDates.length} days for ${deductUserName}`);
+      setDeductDialog(false);
+      fetchCompensation();
+      
+      // Trigger roster refresh if callback provided
+      if (onRosterRefresh) {
+        onRosterRefresh();
+      }
+    } catch (error) {
+      console.error("Error creating deduct entry:", error);
+      let errorMsg = "Failed to deduct days";
+      if (error.response?.data?.detail) {
+        errorMsg = String(error.response.data.detail);
+      }
+      toast.error(errorMsg);
+    } finally {
+      setSubmittingDeduct(false);
     }
   };
   
   // Delete entry
   const handleDeleteEntry = async (entryId, entryType, days, userName) => {
-    if (!confirm(`Delete ${entryType} ${days} days entry?`)) return;
+    if (!confirm(`Delete ${entryType} ${days} days entry? (Roster cells will NOT be reverted)`)) return;
     
     try {
       await axios.delete(`${API}/compensation/entry/${entryId}`, config);
@@ -204,7 +301,7 @@ export default function CompensationTable({ user, token }) {
     return date.toLocaleDateString() + " " + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  // Render entries list (used by both admin and worker views)
+  // Render entries list
   const renderEntriesList = (entries, userName, canDelete = true) => {
     if (!entries || entries.length === 0) {
       return <div className="text-sm text-muted-foreground p-2">No entries</div>;
@@ -220,7 +317,7 @@ export default function CompensationTable({ user, token }) {
             }`}
           >
             <div className="flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Badge 
                   variant="secondary"
                   className={entry.type === "ADD" ? "bg-green-200 text-green-800" : "bg-orange-200 text-orange-800"}
@@ -232,10 +329,21 @@ export default function CompensationTable({ user, token }) {
                   <Calendar className="w-3 h-3" />
                   {formatDate(entry.created_at)}
                 </span>
+                {entry.linked_dates && entry.linked_dates.length > 0 && (
+                  <Badge variant="outline" className="text-xs">
+                    <CalendarDays className="w-3 h-3 mr-1" />
+                    {entry.linked_dates.length} dates
+                  </Badge>
+                )}
               </div>
               <div className="mt-1 text-muted-foreground">
                 {entry.note}
               </div>
+              {entry.linked_dates && entry.linked_dates.length > 0 && (
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Dates: {entry.linked_dates.join(", ")}
+                </div>
+              )}
               <div className="text-xs text-muted-foreground mt-1">
                 By: {entry.created_by_name || "System"}
               </div>
@@ -274,7 +382,6 @@ export default function CompensationTable({ user, token }) {
             </div>
             
             <div className="flex items-center gap-2">
-              {/* Year Selector - only available years */}
               <Select 
                 value={String(selectedYear)} 
                 onValueChange={(v) => setSelectedYear(parseInt(v))}
@@ -292,7 +399,6 @@ export default function CompensationTable({ user, token }) {
                 </SelectContent>
               </Select>
               
-              {/* Refresh Button */}
               <Button
                 variant="outline"
                 size="sm"
@@ -318,13 +424,12 @@ export default function CompensationTable({ user, token }) {
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Balance Summary */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div className="bg-gray-50 p-4 rounded-lg text-center">
                   <div className="text-sm text-muted-foreground">Opening</div>
                   <div className="text-2xl font-bold">{workerData.opening_total}</div>
                   <div className="text-xs text-muted-foreground">
-                    Base {workerData.opening_base} + Carry {workerData.carry_in}
+                    Base 20 + Carry {workerData.carry_in}
                   </div>
                 </div>
                 <div className="bg-green-50 p-4 rounded-lg text-center">
@@ -347,7 +452,6 @@ export default function CompensationTable({ user, token }) {
                 </div>
               </div>
               
-              {/* Entry History */}
               <div>
                 <h3 className="text-lg font-medium mb-3 flex items-center gap-2">
                   <History className="w-5 h-5" />
@@ -364,295 +468,417 @@ export default function CompensationTable({ user, token }) {
 
   // Admin view
   return (
-    <Card className="mt-6" data-testid="compensation-table">
-      <CardHeader>
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Calculator className="w-5 h-5" />
-              Annual Compensation Balance
-            </CardTitle>
-            <CardDescription>
-              Track compensation days per user for {selectedYear}. Opening = 20 + carry-in from previous year.
-            </CardDescription>
-          </div>
-          
-          <div className="flex items-center gap-2">
-            {/* Year Selector */}
-            <Select 
-              value={String(selectedYear)} 
-              onValueChange={(v) => setSelectedYear(parseInt(v))}
-            >
-              <SelectTrigger className="w-[120px]" data-testid="comp-year-selector">
-                <SelectValue placeholder="Year" />
-              </SelectTrigger>
-              <SelectContent>
-                {adminYears.map(year => (
-                  <SelectItem key={year} value={String(year)}>
-                    {year}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+    <>
+      <Card className="mt-6" data-testid="compensation-table">
+        <CardHeader>
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Calculator className="w-5 h-5" />
+                Annual Compensation Balance
+              </CardTitle>
+              <CardDescription>
+                Track compensation days per user for {selectedYear}. Opening = 20 + carry-in from previous year.
+              </CardDescription>
+            </div>
             
-            {/* Refresh Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchCompensation}
-              disabled={loading}
-              data-testid="comp-refresh-btn"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </Button>
+            <div className="flex items-center gap-2">
+              <Select 
+                value={String(selectedYear)} 
+                onValueChange={(v) => setSelectedYear(parseInt(v))}
+              >
+                <SelectTrigger className="w-[120px]" data-testid="comp-year-selector">
+                  <SelectValue placeholder="Year" />
+                </SelectTrigger>
+                <SelectContent>
+                  {adminYears.map(year => (
+                    <SelectItem key={year} value={String(year)}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchCompensation}
+                disabled={loading}
+                data-testid="comp-refresh-btn"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </Button>
+            </div>
           </div>
-        </div>
-      </CardHeader>
-      
-      <CardContent>
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-6 h-6 animate-spin mr-2" />
-            <span>Loading compensation data...</span>
-          </div>
-        ) : balances.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            No compensation data found for {selectedYear}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="bg-muted/50">
-                  <th className="border p-2 text-left font-medium">Employee</th>
-                  <th className="border p-2 text-center font-medium w-24">
-                    <span title="20 base + carry-in from previous year">Opening</span>
-                  </th>
-                  <th className="border p-2 text-center font-medium w-20">
-                    <span className="text-green-600">Added</span>
-                  </th>
-                  <th className="border p-2 text-center font-medium w-20">
-                    <span className="text-orange-600">Deducted</span>
-                  </th>
-                  <th className="border p-2 text-center font-medium w-20">
-                    <span className="text-blue-600" title="Count of C cells in roster">Used (C)</span>
-                  </th>
-                  <th className="border p-2 text-center font-medium w-24">
-                    <span className="text-purple-600">Remaining</span>
-                  </th>
-                  <th className="border p-2 text-center font-medium w-40">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {balances.map(balance => {
-                  const isExpanded = expandedHistory[balance.user_id];
-                  const hasEntries = balance.entries && balance.entries.length > 0;
-                  
-                  return (
-                    <React.Fragment key={balance.user_id}>
-                      <tr className="hover:bg-muted/30">
-                        <td className="border p-2 font-medium">
-                          {balance.user_name}
-                          <div className="text-xs text-muted-foreground">
-                            Base: 20 + Carry: {balance.carry_in}
-                          </div>
-                        </td>
-                        <td className="border p-2 text-center">
-                          <Badge variant="outline" className="bg-gray-100">
-                            {balance.opening_total}
-                          </Badge>
-                        </td>
-                        <td className="border p-2 text-center">
-                          <Badge variant="secondary" className="bg-green-100 text-green-700">
-                            +{balance.added_total}
-                          </Badge>
-                        </td>
-                        <td className="border p-2 text-center">
-                          <Badge variant="secondary" className="bg-orange-100 text-orange-700">
-                            -{balance.deducted_total}
-                          </Badge>
-                        </td>
-                        <td className="border p-2 text-center">
-                          <Badge variant="secondary" className="bg-blue-100 text-blue-700">
-                            {balance.used_total}
-                          </Badge>
-                        </td>
-                        <td className="border p-2 text-center">
-                          <Badge 
-                            variant={balance.remaining >= 0 ? "default" : "destructive"}
-                            className={balance.remaining >= 0 ? "bg-purple-100 text-purple-700" : ""}
-                          >
-                            {balance.remaining}
-                          </Badge>
-                        </td>
-                        <td className="border p-1 text-center">
-                          <div className="flex items-center justify-center gap-1 flex-wrap">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEntryDialog(balance.user_id, balance.user_name, "ADD")}
-                              className="text-green-600 hover:text-green-700 h-7 px-2"
-                              data-testid={`add-days-${balance.user_id}`}
+        </CardHeader>
+        
+        <CardContent>
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin mr-2" />
+              <span>Loading compensation data...</span>
+            </div>
+          ) : balances.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No compensation data found for {selectedYear}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="bg-muted/50">
+                    <th className="border p-2 text-left font-medium">Employee</th>
+                    <th className="border p-2 text-center font-medium w-24">Opening</th>
+                    <th className="border p-2 text-center font-medium w-20">
+                      <span className="text-green-600">Added</span>
+                    </th>
+                    <th className="border p-2 text-center font-medium w-20">
+                      <span className="text-orange-600">Deducted</span>
+                    </th>
+                    <th className="border p-2 text-center font-medium w-20">
+                      <span className="text-blue-600">Used (C)</span>
+                    </th>
+                    <th className="border p-2 text-center font-medium w-24">
+                      <span className="text-purple-600">Remaining</span>
+                    </th>
+                    <th className="border p-2 text-center font-medium w-44">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {balances.map(balance => {
+                    const isExpanded = expandedHistory[balance.user_id];
+                    const hasEntries = balance.entries && balance.entries.length > 0;
+                    
+                    return (
+                      <React.Fragment key={balance.user_id}>
+                        <tr className="hover:bg-muted/30">
+                          <td className="border p-2 font-medium">
+                            {balance.user_name}
+                            <div className="text-xs text-muted-foreground">
+                              Base: 20 + Carry: {balance.carry_in}
+                            </div>
+                          </td>
+                          <td className="border p-2 text-center">
+                            <Badge variant="outline" className="bg-gray-100">
+                              {balance.opening_total}
+                            </Badge>
+                          </td>
+                          <td className="border p-2 text-center">
+                            <Badge variant="secondary" className="bg-green-100 text-green-700">
+                              +{balance.added_total}
+                            </Badge>
+                          </td>
+                          <td className="border p-2 text-center">
+                            <Badge variant="secondary" className="bg-orange-100 text-orange-700">
+                              -{balance.deducted_total}
+                            </Badge>
+                          </td>
+                          <td className="border p-2 text-center">
+                            <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+                              {balance.used_total}
+                            </Badge>
+                          </td>
+                          <td className="border p-2 text-center">
+                            <Badge 
+                              variant={balance.remaining >= 0 ? "default" : "destructive"}
+                              className={balance.remaining >= 0 ? "bg-purple-100 text-purple-700" : ""}
                             >
-                              <Plus className="w-3 h-3 mr-1" />
-                              Add
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEntryDialog(balance.user_id, balance.user_name, "DEDUCT")}
-                              className="text-orange-600 hover:text-orange-700 h-7 px-2"
-                              data-testid={`deduct-days-${balance.user_id}`}
-                            >
-                              <Minus className="w-3 h-3 mr-1" />
-                              Deduct
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => toggleHistory(balance.user_id)}
-                              className={`h-7 px-2 ${hasEntries ? '' : 'text-muted-foreground'}`}
-                              disabled={!hasEntries}
-                              data-testid={`history-${balance.user_id}`}
-                            >
-                              <History className="w-3 h-3 mr-1" />
-                              {balance.entries?.length || 0}
-                              {isExpanded ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                      
-                      {/* Expanded history row */}
-                      {isExpanded && hasEntries && (
-                        <tr>
-                          <td colSpan={7} className="border p-0 bg-muted/20">
-                            <div className="p-3">
-                              <div className="text-sm font-medium mb-2 flex items-center gap-2">
-                                <History className="w-4 h-4" />
-                                Entry History for {balance.user_name}
-                              </div>
-                              {renderEntriesList(balance.entries, balance.user_name, true)}
+                              {balance.remaining}
+                            </Badge>
+                          </td>
+                          <td className="border p-1 text-center">
+                            <div className="flex items-center justify-center gap-1 flex-wrap">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openAddDialog(balance.user_id, balance.user_name)}
+                                className="text-green-600 hover:text-green-700 h-7 px-2"
+                                data-testid={`add-days-${balance.user_id}`}
+                              >
+                                <Plus className="w-3 h-3 mr-1" />
+                                Add
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openDeductDialog(balance.user_id, balance.user_name)}
+                                className="text-orange-600 hover:text-orange-700 h-7 px-2"
+                                data-testid={`deduct-days-${balance.user_id}`}
+                              >
+                                <Minus className="w-3 h-3 mr-1" />
+                                Deduct
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => toggleHistory(balance.user_id)}
+                                className={`h-7 px-2 ${hasEntries ? '' : 'text-muted-foreground'}`}
+                                disabled={!hasEntries}
+                                data-testid={`history-${balance.user_id}`}
+                              >
+                                <History className="w-3 h-3 mr-1" />
+                                {balance.entries?.length || 0}
+                                {isExpanded ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
+                              </Button>
                             </div>
                           </td>
                         </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="bg-muted font-medium">
-                  <td className="border p-2">Totals ({balances.length} users)</td>
-                  <td className="border p-2 text-center">
-                    <Badge variant="outline" className="bg-gray-100">
-                      {totals.total_opening || 0}
-                    </Badge>
-                  </td>
-                  <td className="border p-2 text-center">
-                    <Badge variant="secondary" className="bg-green-100 text-green-700">
-                      +{totals.total_added || 0}
-                    </Badge>
-                  </td>
-                  <td className="border p-2 text-center">
-                    <Badge variant="secondary" className="bg-orange-100 text-orange-700">
-                      -{totals.total_deducted || 0}
-                    </Badge>
-                  </td>
-                  <td className="border p-2 text-center">
-                    <Badge variant="secondary" className="bg-blue-100 text-blue-700">
-                      {totals.total_used || 0}
-                    </Badge>
-                  </td>
-                  <td className="border p-2 text-center">
-                    <Badge 
-                      variant={(totals.total_remaining || 0) >= 0 ? "default" : "destructive"}
-                      className={(totals.total_remaining || 0) >= 0 ? "bg-purple-100 text-purple-700" : ""}
-                    >
-                      {totals.total_remaining || 0}
-                    </Badge>
-                  </td>
-                  <td className="border p-2"></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-      </CardContent>
+                        
+                        {isExpanded && hasEntries && (
+                          <tr>
+                            <td colSpan={7} className="border p-0 bg-muted/20">
+                              <div className="p-3">
+                                <div className="text-sm font-medium mb-2 flex items-center gap-2">
+                                  <History className="w-4 h-4" />
+                                  Entry History for {balance.user_name}
+                                </div>
+                                {renderEntriesList(balance.entries, balance.user_name, true)}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-muted font-medium">
+                    <td className="border p-2">Totals ({balances.length} users)</td>
+                    <td className="border p-2 text-center">
+                      <Badge variant="outline" className="bg-gray-100">
+                        {totals.total_opening || 0}
+                      </Badge>
+                    </td>
+                    <td className="border p-2 text-center">
+                      <Badge variant="secondary" className="bg-green-100 text-green-700">
+                        +{totals.total_added || 0}
+                      </Badge>
+                    </td>
+                    <td className="border p-2 text-center">
+                      <Badge variant="secondary" className="bg-orange-100 text-orange-700">
+                        -{totals.total_deducted || 0}
+                      </Badge>
+                    </td>
+                    <td className="border p-2 text-center">
+                      <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+                        {totals.total_used || 0}
+                      </Badge>
+                    </td>
+                    <td className="border p-2 text-center">
+                      <Badge 
+                        variant={(totals.total_remaining || 0) >= 0 ? "default" : "destructive"}
+                        className={(totals.total_remaining || 0) >= 0 ? "bg-purple-100 text-purple-700" : ""}
+                      >
+                        {totals.total_remaining || 0}
+                      </Badge>
+                    </td>
+                    <td className="border p-2"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
       
-      {/* Add/Deduct Entry Dialog */}
-      <Dialog open={entryDialog} onOpenChange={setEntryDialog}>
+      {/* Add Days Dialog */}
+      <Dialog open={addDialog} onOpenChange={setAddDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              {entryType === "ADD" ? (
-                <>
-                  <Plus className="w-5 h-5 text-green-600" />
-                  Add Compensation Days
-                </>
-              ) : (
-                <>
-                  <Minus className="w-5 h-5 text-orange-600" />
-                  Deduct Compensation Days
-                </>
-              )}
+              <Plus className="w-5 h-5 text-green-600" />
+              Add Compensation Days
             </DialogTitle>
             <DialogDescription>
-              {entryType === "ADD" 
-                ? `Add compensation days to ${entryUserName}'s balance for ${selectedYear}.`
-                : `Deduct compensation days from ${entryUserName}'s balance for ${selectedYear}.`
-              }
+              Add compensation days to {addUserName}&apos;s balance for {selectedYear}.
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="entry-days">Number of Days *</Label>
+              <Label htmlFor="add-days">Number of Days *</Label>
               <Input
-                id="entry-days"
+                id="add-days"
                 type="number"
                 min="1"
-                value={entryDays}
-                onChange={(e) => setEntryDays(e.target.value)}
+                value={addDays}
+                onChange={(e) => setAddDays(e.target.value)}
                 placeholder="Enter days"
-                data-testid="entry-days-input"
+                data-testid="add-days-input"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="entry-note">Note * (required)</Label>
+              <Label htmlFor="add-note">Note * (required)</Label>
               <Textarea
-                id="entry-note"
-                value={entryNote}
-                onChange={(e) => setEntryNote(e.target.value)}
+                id="add-note"
+                value={addNote}
+                onChange={(e) => setAddNote(e.target.value)}
                 placeholder="Enter reason for this entry..."
                 rows={3}
-                data-testid="entry-note-input"
+                data-testid="add-note-input"
               />
             </div>
           </div>
           
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEntryDialog(false)}>
+            <Button variant="outline" onClick={() => setAddDialog(false)}>
               Cancel
             </Button>
             <Button 
-              onClick={handleSubmitEntry}
-              disabled={submittingEntry || !entryDays || !entryNote.trim()}
-              className={entryType === "ADD" ? "bg-green-600 hover:bg-green-700" : "bg-orange-600 hover:bg-orange-700"}
-              data-testid="confirm-entry-btn"
+              onClick={handleSubmitAdd}
+              disabled={submittingAdd || !addDays || !addNote.trim()}
+              className="bg-green-600 hover:bg-green-700"
+              data-testid="confirm-add-btn"
             >
-              {submittingEntry ? (
+              {submittingAdd ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : entryType === "ADD" ? (
-                <Plus className="w-4 h-4 mr-2" />
               ) : (
-                <Minus className="w-4 h-4 mr-2" />
+                <Plus className="w-4 h-4 mr-2" />
               )}
-              {entryType === "ADD" ? "Add Days" : "Deduct Days"}
+              Add Days
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+      
+      {/* Deduct Days Dialog with Date Picker */}
+      <Dialog open={deductDialog} onOpenChange={setDeductDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Minus className="w-5 h-5 text-orange-600" />
+              Deduct Compensation Days
+            </DialogTitle>
+            <DialogDescription>
+              Select dates from {deductUserName}&apos;s roster for {selectedYear}. These dates will be marked as &quot;C&quot; (Compensation) in the roster.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {/* Month selector */}
+            <div className="space-y-2">
+              <Label>Select Month</Label>
+              <Select 
+                value={String(deductMonth)} 
+                onValueChange={(v) => setDeductMonth(parseInt(v))}
+              >
+                <SelectTrigger className="w-[180px]" data-testid="deduct-month-select">
+                  <SelectValue placeholder="Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MONTH_NAMES.map((name, idx) => (
+                    <SelectItem key={idx + 1} value={String(idx + 1)}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {/* Date picker grid */}
+            <div className="space-y-2">
+              <Label>Select Dates ({selectedDates.length} selected)</Label>
+              {loadingDates ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                  <span>Loading dates...</span>
+                </div>
+              ) : (
+                <div className="border rounded-lg p-3 max-h-64 overflow-y-auto">
+                  <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium mb-2">
+                    <div>Sun</div>
+                    <div>Mon</div>
+                    <div>Tue</div>
+                    <div>Wed</div>
+                    <div>Thu</div>
+                    <div>Fri</div>
+                    <div>Sat</div>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1">
+                    {deductDates.map((dateInfo) => {
+                      const isSelected = selectedDates.includes(dateInfo.date);
+                      const isAlreadyC = dateInfo.is_compensation;
+                      
+                      return (
+                        <button
+                          key={dateInfo.date}
+                          type="button"
+                          onClick={() => toggleDateSelection(dateInfo.date)}
+                          disabled={isAlreadyC}
+                          className={`
+                            p-2 rounded text-sm transition-colors
+                            ${isAlreadyC 
+                              ? 'bg-red-100 text-red-400 cursor-not-allowed' 
+                              : isSelected 
+                                ? 'bg-orange-500 text-white' 
+                                : 'bg-gray-50 hover:bg-gray-100'
+                            }
+                          `}
+                          title={isAlreadyC ? `Already marked as C` : `${dateInfo.weekday} - Current: ${dateInfo.code}`}
+                        >
+                          <div className="font-medium">{dateInfo.day}</div>
+                          <div className="text-xs opacity-70">{dateInfo.code}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 text-xs text-muted-foreground flex gap-4">
+                    <span className="flex items-center gap-1">
+                      <div className="w-3 h-3 bg-orange-500 rounded"></div> Selected
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <div className="w-3 h-3 bg-red-100 rounded"></div> Already C
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            {/* Note */}
+            <div className="space-y-2">
+              <Label htmlFor="deduct-note">Note * (required)</Label>
+              <Textarea
+                id="deduct-note"
+                value={deductNote}
+                onChange={(e) => setDeductNote(e.target.value)}
+                placeholder="Enter reason for deduction..."
+                rows={2}
+                data-testid="deduct-note-input"
+              />
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <div className="flex items-center justify-between w-full">
+              <div className="text-sm text-muted-foreground">
+                {selectedDates.length > 0 && (
+                  <span className="font-medium text-orange-600">
+                    {selectedDates.length} day{selectedDates.length > 1 ? 's' : ''} will be deducted
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setDeductDialog(false)}>
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handleSubmitDeduct}
+                  disabled={submittingDeduct || selectedDates.length === 0 || !deductNote.trim()}
+                  className="bg-orange-600 hover:bg-orange-700"
+                  data-testid="confirm-deduct-btn"
+                >
+                  {submittingDeduct ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Minus className="w-4 h-4 mr-2" />
+                  )}
+                  Deduct {selectedDates.length} Day{selectedDates.length !== 1 ? 's' : ''}
+                </Button>
+              </div>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
