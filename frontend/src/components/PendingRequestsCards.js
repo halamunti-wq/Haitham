@@ -260,11 +260,12 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
 
       {/* Action Dialog */}
       <Dialog open={actionDialog} onOpenChange={setActionDialog}>
-        <DialogContent>
+        <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
               {actionType === "approve" && "Approve Request"}
               {actionType === "reject" && "Reject Request"}
+              {actionType === "edit_approve" && "Edit & Approve Broadcast"}
               {actionType === "start" && "Start Task"}
               {actionType === "complete" && "Complete Task"}
             </DialogTitle>
@@ -273,8 +274,49 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
                 "This will execute the shift swap in the roster."}
               {actionType === "approve" && actionRequest?.type === "COMPENSATE" && 
                 "This will mark the dates as 'C' and create a DEDUCT entry."}
+              {actionType === "edit_approve" && 
+                "Edit the broadcast details before approving."}
             </DialogDescription>
           </DialogHeader>
+          
+          {/* Edit fields for broadcast */}
+          {actionType === "edit_approve" && editedPayload && (
+            <div className="space-y-4">
+              <div>
+                <Label>Title</Label>
+                <Input
+                  value={editedPayload.title || ""}
+                  onChange={(e) => setEditedPayload({ ...editedPayload, title: e.target.value })}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Start Date</Label>
+                  <Input
+                    type="date"
+                    value={editedPayload.start_date || ""}
+                    onChange={(e) => setEditedPayload({ ...editedPayload, start_date: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>End Date</Label>
+                  <Input
+                    type="date"
+                    value={editedPayload.end_date || ""}
+                    onChange={(e) => setEditedPayload({ ...editedPayload, end_date: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>Body</Label>
+                <Textarea
+                  value={editedPayload.body || ""}
+                  onChange={(e) => setEditedPayload({ ...editedPayload, body: e.target.value })}
+                  rows={4}
+                />
+              </div>
+            </div>
+          )}
           
           {actionType === "reject" && (
             <div>
@@ -308,6 +350,8 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
               className={
                 actionType === "reject" 
                   ? "bg-red-500 hover:bg-red-600" 
+                  : actionType === "edit_approve"
+                  ? "bg-blue-500 hover:bg-blue-600" 
                   : "bg-green-500 hover:bg-green-600"
               }
             >
