@@ -342,6 +342,9 @@ export default function AdminDashboard({ user, token, onLogout }) {
           </Card>
         )}
 
+        {/* Pending Requests Section */}
+        <PendingRequestsCards user={user} token={token} onRefreshNeeded={fetchData} />
+
         <Tabs defaultValue="users" className="w-full">
           <TabsList className="grid w-full grid-cols-5 lg:grid-cols-10">
             <TabsTrigger value="users" data-testid="admin-users-tab">Users</TabsTrigger>
