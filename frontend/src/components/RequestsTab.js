@@ -206,21 +206,41 @@ export default function RequestsTab({ user, token, onRosterRefresh }) {
 
   const handleCreateSwap = async () => {
     if (!swapForm.my_date || !swapForm.my_shift || !swapForm.target_user_id || !swapForm.target_date || !swapForm.target_shift) {
-      toast.error("Please fill all fields");
+      toast.error("Please select your shift, target worker, and target shift");
       return;
     }
     
     setSubmitting(true);
     try {
+      // Build the payload with full date strings
+      const myDateStr = `${currentYear}-${String(swapForm.my_month).padStart(2, '0')}-${String(swapForm.my_date).padStart(2, '0')}`;
+      const targetDateStr = `${currentYear}-${String(swapForm.target_month).padStart(2, '0')}-${String(swapForm.target_date).padStart(2, '0')}`;
+      
       await axios.post(`${API}/requests`, {
         type: "SWAP",
-        payload: swapForm,
+        payload: {
+          my_date: myDateStr,
+          my_shift: swapForm.my_shift,
+          target_user_id: swapForm.target_user_id,
+          target_date: targetDateStr,
+          target_shift: swapForm.target_shift
+        },
         primary_target_user_id: swapForm.target_user_id
       }, config);
       
       toast.success("Swap request created - awaiting target approval");
       setSwapDialog(false);
-      setSwapForm({ my_date: "", my_shift: "", target_user_id: "", target_date: "", target_shift: "" });
+      setSwapForm({ 
+        my_month: new Date().getMonth() + 1, 
+        my_date: "", 
+        my_shift: "", 
+        target_user_id: "", 
+        target_month: new Date().getMonth() + 1,
+        target_date: "", 
+        target_shift: "" 
+      });
+      setSwapMyRoster({});
+      setSwapTargetRoster({});
       fetchRequests();
     } catch (error) {
       toast.error(error.response?.data?.detail || "Failed to create swap request");
