@@ -75,6 +75,25 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
     
     setSubmitting(true);
     try {
+      // If completing a task with attachment, upload it first
+      if (actionType === "complete" && attachmentFile && actionRequest.type === "TASK") {
+        const formData = new FormData();
+        formData.append("file", attachmentFile);
+        
+        try {
+          await axios.post(`${API}/requests/${actionRequest.id}/attachment`, formData, {
+            headers: { 
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "multipart/form-data"
+            }
+          });
+          toast.success("Attachment uploaded");
+        } catch (uploadError) {
+          console.error("Attachment upload failed:", uploadError);
+          // Continue with completion even if attachment fails
+        }
+      }
+      
       const body = {
         action: actionType,
         reason: actionReason || undefined,
@@ -86,6 +105,7 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
       
       toast.success(`Request ${actionType.replace('_', ' & ')}${actionType.endsWith('e') ? 'd' : 'ed'} successfully`);
       setActionDialog(false);
+      setAttachmentFile(null);
       fetchPending();
       
       if (onRefreshNeeded) {
