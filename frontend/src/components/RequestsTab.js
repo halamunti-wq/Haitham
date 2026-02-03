@@ -65,14 +65,25 @@ export default function RequestsTab({ user, token, onRosterRefresh }) {
   
   // Form states
   const [broadcastForm, setBroadcastForm] = useState({ title: "", start_date: "", end_date: "", body: "" });
-  const [swapForm, setSwapForm] = useState({ my_date: "", my_shift: "", target_user_id: "", target_date: "", target_shift: "" });
+  const [swapForm, setSwapForm] = useState({ 
+    my_month: new Date().getMonth() + 1, 
+    my_date: "", 
+    my_shift: "", 
+    target_user_id: "", 
+    target_month: new Date().getMonth() + 1,
+    target_date: "", 
+    target_shift: "" 
+  });
   const [compensateForm, setCompensateForm] = useState({ dates: [], selectedMonth: new Date().getMonth() + 1 });
   const [taskForm, setTaskForm] = useState({ worker_user_id: "", title: "", description: "", due_date: "" });
   
   // Roster data for swap/compensate
   const [myRoster, setMyRoster] = useState({});
   const [targetRoster, setTargetRoster] = useState({});
+  const [swapMyRoster, setSwapMyRoster] = useState({});
+  const [swapTargetRoster, setSwapTargetRoster] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [workerSearch, setWorkerSearch] = useState("");
   
   const isAdmin = user.role === "admin";
   const currentYear = new Date().getFullYear();
@@ -110,12 +121,20 @@ export default function RequestsTab({ user, token, onRosterRefresh }) {
     }
   }, [token]);
 
-  // Fetch roster for a user/month
+  // Fetch roster for a user/month - returns shifts object
   const fetchRoster = async (userId, year, month) => {
     try {
       const response = await axios.get(`${API}/roster-grid/${year}/${month}`, config);
-      const userData = response.data.find(r => r.user_id === userId);
-      return userData?.shifts || {};
+      // Handle both array and object responses
+      const data = response.data;
+      if (data.roster_data) {
+        const userData = data.roster_data.find(r => r.user_id === userId);
+        return userData?.shifts || {};
+      } else if (Array.isArray(data)) {
+        const userData = data.find(r => r.user_id === userId);
+        return userData?.shifts || {};
+      }
+      return {};
     } catch (error) {
       console.error("Error fetching roster:", error);
       return {};
