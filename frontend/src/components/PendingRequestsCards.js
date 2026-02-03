@@ -35,6 +35,7 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
   const [actionReason, setActionReason] = useState("");
   const [actionComment, setActionComment] = useState("");
   const [editedPayload, setEditedPayload] = useState(null);
+  const [attachmentFile, setAttachmentFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   
   const isAdmin = user.role === "admin";
