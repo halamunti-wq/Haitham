@@ -3345,14 +3345,6 @@ async def get_active_broadcasts(current_user: User = Depends(get_current_user)):
     return {"broadcasts": broadcasts}
 
 
-@api_router.get("/users/workers")
-async def get_workers(current_user: User = Depends(get_current_user)):
-    """Get all workers (for swap/task target selection)."""
-    workers = await db.users.find(
-        {"role": "worker"},
-        {"_id": 0, "password_hash": 0}
-    ).to_list(500)
-    return {"workers": workers}
 
 
 # Include the router
