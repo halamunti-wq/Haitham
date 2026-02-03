@@ -18,6 +18,7 @@ import AchievementManagement from "../components/AchievementManagement";
 import EmployeeBroadcasts from "../components/EmployeeBroadcasts";
 import ShiftSwapManagement from "../components/ShiftSwapManagement";
 import RequestsTab from "../components/RequestsTab";
+import PendingRequestsCards from "../components/PendingRequestsCards";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
