@@ -353,14 +353,32 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
           )}
           
           {(actionType === "start" || actionType === "complete") && (
-            <div>
-              <Label>Comment (optional)</Label>
-              <Textarea
-                value={actionComment}
-                onChange={(e) => setActionComment(e.target.value)}
-                placeholder="Add a comment..."
-                rows={3}
-              />
+            <div className="space-y-4">
+              <div>
+                <Label>Comment (optional)</Label>
+                <Textarea
+                  value={actionComment}
+                  onChange={(e) => setActionComment(e.target.value)}
+                  placeholder="Add a comment..."
+                  rows={3}
+                />
+              </div>
+              
+              {actionType === "complete" && actionRequest?.type === "TASK" && (
+                <div>
+                  <Label>Attachment (optional)</Label>
+                  <Input
+                    type="file"
+                    onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
+                    className="mt-1"
+                  />
+                  {attachmentFile && (
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Selected: {attachmentFile.name}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
           
