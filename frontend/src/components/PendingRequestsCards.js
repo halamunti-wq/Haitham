@@ -5,10 +5,11 @@ import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "./ui/dialog";
 import { Textarea } from "./ui/textarea";
+import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { 
   Loader2, Megaphone, ArrowLeftRight, Calendar, ClipboardList, 
-  RefreshCw, Check, X, Play, CheckCircle, Bell
+  RefreshCw, Check, X, Play, CheckCircle, Bell, Edit
 } from "lucide-react";
 import { toast } from "sonner";
 
