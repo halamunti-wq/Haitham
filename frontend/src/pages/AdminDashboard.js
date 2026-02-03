@@ -343,6 +343,9 @@ export default function AdminDashboard({ user, token, onLogout }) {
           </Card>
         )}
 
+        {/* Active Broadcasts Section */}
+        <ActiveBroadcasts token={token} />
+
         {/* Pending Requests Section */}
         <PendingRequestsCards user={user} token={token} onRefreshNeeded={fetchData} />
 
