@@ -30,6 +30,45 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### February 3, 2026 - Requests Tab Stage 2 UI Wiring ✅
+**Dashboard Pending Cards + Roster-Based Pickers**
+
+**1. Pending Requests Cards (Dashboard)**
+- New `PendingRequestsCards.js` component
+- Shows above tabs on both Admin and Worker dashboards
+- Orange theme with bell icon
+- Admin sees: PENDING_ADMIN requests (Broadcast, Swap, Compensate)
+- Worker sees: PENDING_TARGET (Swap) + PENDING_WORKER (Task)
+- Each card shows: type badge, requester, details, action buttons
+- Actions: Approve/Reject (admin), Start/Complete (worker task)
+
+**2. Swap Dialog Improvements**
+- Roster-based date picker for "Your Shift" section
+- Month selector with calendar grid showing actual roster data
+- Only M/E/N/OFF/V shifts are selectable (C excluded)
+- Searchable worker dropdown for target selection
+- Separate month selector for target worker's roster
+- Summary line showing the exchange
+
+**3. Compensate Dialog**
+- Roster grid shows only M/E/N (working) days as selectable (green)
+- OFF/V/C days greyed out and disabled
+- Max 4 days selection enforced
+- Counter shows "Selected: X/4 days"
+
+**4. Task Dialog**
+- "Assign To" worker dropdown
+- Title, Description, Due Date fields
+- Creates PENDING_WORKER request
+
+**Files Changed:**
+- `/app/frontend/src/components/PendingRequestsCards.js`: New component
+- `/app/frontend/src/components/RequestsTab.js`: Updated swap/compensate dialogs
+- `/app/frontend/src/pages/AdminDashboard.js`: Added PendingRequestsCards
+- `/app/frontend/src/pages/WorkerDashboard.js`: Added PendingRequestsCards
+
+---
+
 ### January 27, 2026 - Requests Tab System ✅
 **Phase 5 / Step 6: Complete Request Management System**
 
