@@ -109,6 +109,7 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
     if (request.type === "BROADCAST" && request.status === "PENDING_ADMIN" && isAdmin) {
       actions = [
         { label: "Approve", action: "approve", icon: Check, className: "bg-green-500 hover:bg-green-600 text-white" },
+        { label: "Edit & Approve", action: "edit_approve", icon: Edit, className: "bg-blue-500 hover:bg-blue-600 text-white" },
         { label: "Reject", action: "reject", icon: X, className: "bg-red-500 hover:bg-red-600 text-white" }
       ];
     } else if (request.type === "SWAP") {
