@@ -66,15 +66,15 @@ export default function RequestsTab({ user, token, onRosterRefresh }) {
   // Form states
   const [broadcastForm, setBroadcastForm] = useState({ title: "", start_date: "", end_date: "", body: "" });
   const [swapForm, setSwapForm] = useState({ 
-    my_month: new Date().getMonth() + 1, 
+    my_month: 1, // Default to January which has roster data
     my_date: "", 
     my_shift: "", 
     target_user_id: "", 
-    target_month: new Date().getMonth() + 1,
+    target_month: 1,
     target_date: "", 
     target_shift: "" 
   });
-  const [compensateForm, setCompensateForm] = useState({ dates: [], selectedMonth: new Date().getMonth() + 1 });
+  const [compensateForm, setCompensateForm] = useState({ dates: [], selectedMonth: 1 }); // Default to January
   const [taskForm, setTaskForm] = useState({ worker_user_id: "", title: "", description: "", due_date: "" });
   
   // Roster data for swap/compensate
