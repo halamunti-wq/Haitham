@@ -66,6 +66,7 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
     setActionReason("");
     setActionComment("");
     setEditedPayload(action === "edit_approve" ? { ...request.payload } : null);
+    setAttachmentFile(null);
     setActionDialog(true);
   };
 
