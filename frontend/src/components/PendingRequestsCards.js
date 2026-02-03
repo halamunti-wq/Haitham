@@ -64,6 +64,7 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
     setActionType(action);
     setActionReason("");
     setActionComment("");
+    setEditedPayload(action === "edit_approve" ? { ...request.payload } : null);
     setActionDialog(true);
   };
 
@@ -75,12 +76,13 @@ export default function PendingRequestsCards({ user, token, onRefreshNeeded }) {
       const body = {
         action: actionType,
         reason: actionReason || undefined,
-        comment: actionComment || undefined
+        comment: actionComment || undefined,
+        edited_payload: editedPayload || undefined
       };
       
       await axios.post(`${API}/requests/${actionRequest.id}/action`, body, config);
       
-      toast.success(`Request ${actionType}${actionType.endsWith('e') ? 'd' : 'ed'} successfully`);
+      toast.success(`Request ${actionType.replace('_', ' & ')}${actionType.endsWith('e') ? 'd' : 'ed'} successfully`);
       setActionDialog(false);
       fetchPending();
       
