@@ -3345,6 +3345,66 @@ async def get_active_broadcasts(current_user: User = Depends(get_current_user)):
     return {"broadcasts": broadcasts}
 
 
+@api_router.post("/requests/{request_id}/attachment")
+async def upload_task_attachment(
+    request_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user)
+):
+    """Upload attachment for a task (worker completing task)."""
+    # Get the request
+    request = await db.requests.find_one({"id": request_id, "deleted": {"$ne": True}}, {"_id": 0})
+    if not request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    # Verify it's a task and user is the assigned worker
+    if request["type"] != "TASK":
+        raise HTTPException(status_code=400, detail="Attachments only allowed for tasks")
+    
+    if request["primary_target_user_id"] != current_user.id:
+        raise HTTPException(status_code=403, detail="Only assigned worker can upload attachments")
+    
+    # Save the file
+    file_id = str(uuid.uuid4())
+    file_ext = Path(file.filename).suffix if file.filename else ""
+    safe_filename = f"task_{request_id}_{file_id}{file_ext}"
+    file_path = UPLOAD_DIR / safe_filename
+    
+    try:
+        contents = await file.read()
+        with open(file_path, "wb") as f:
+            f.write(contents)
+        
+        # Update request with attachment info
+        attachment_info = {
+            "file_id": file_id,
+            "filename": file.filename,
+            "path": f"/api/uploads/{safe_filename}",
+            "uploaded_at": datetime.now(timezone.utc).isoformat(),
+            "uploaded_by": current_user.id
+        }
+        
+        await db.requests.update_one(
+            {"id": request_id},
+            {"$set": {"payload.attachment": attachment_info, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        logger.info(f"Task attachment uploaded: {safe_filename} for request {request_id}")
+        return {"ok": True, "attachment": attachment_info}
+        
+    except Exception as e:
+        logger.error(f"Error uploading attachment: {e}")
+        raise HTTPException(status_code=500, detail="Failed to upload attachment")
+
+
+@api_router.get("/uploads/{filename}")
+async def serve_upload(filename: str, current_user: User = Depends(get_current_user)):
+    """Serve uploaded files."""
+    file_path = UPLOAD_DIR / filename
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    return FileResponse(file_path)
 
 
 # Include the router
