@@ -115,7 +115,9 @@ export default function RequestsTab({ user, token, onRosterRefresh }) {
   const fetchWorkers = useCallback(async () => {
     try {
       const response = await axios.get(`${API}/users/workers`, config);
-      setWorkers(response.data.workers || []);
+      // API returns array directly, not wrapped in {workers: []}
+      const workersData = Array.isArray(response.data) ? response.data : (response.data.workers || []);
+      setWorkers(workersData);
     } catch (error) {
       console.error("Error fetching workers:", error);
     }
