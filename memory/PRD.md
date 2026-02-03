@@ -30,6 +30,37 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### February 3, 2026 - Broadcast Workflow Complete (Stage 3) ✅
+**Yellow-themed Broadcast system with full approval workflow**
+
+**Backend Rules Enforced:**
+- Admin creates broadcast → auto-COMPLETED (visible immediately)
+- Worker creates broadcast → PENDING_ADMIN
+- Admin actions: approve, reject (with reason), edit-then-approve, deactivate (with reason)
+- `GET /api/requests/broadcasts/active` returns broadcasts within date range
+
+**Frontend Components:**
+- **ActiveBroadcasts.js**: Yellow-themed section above tabs showing active broadcasts
+  - Title with "Active" badge
+  - Date range, reporter username
+  - Body content
+- **PendingRequestsCards.js**: Now includes "Edit & Approve" button for broadcasts
+  - Opens dialog with editable fields (title, dates, body)
+  - Approve/Reject/Edit & Approve buttons
+
+**Admin Pending Card Actions:**
+- **Approve**: Status → COMPLETED, appears in dashboard broadcasts
+- **Edit & Approve**: Edit fields then approve
+- **Reject**: Status → REJECTED with reason
+
+**Files Changed:**
+- `/app/frontend/src/components/ActiveBroadcasts.js`: New component
+- `/app/frontend/src/components/PendingRequestsCards.js`: Added Edit & Approve
+- `/app/frontend/src/pages/AdminDashboard.js`: Added ActiveBroadcasts
+- `/app/frontend/src/pages/WorkerDashboard.js`: Added ActiveBroadcasts
+
+---
+
 ### February 3, 2026 - Requests Tab Stage 2 UI Wiring ✅
 **Dashboard Pending Cards + Roster-Based Pickers**
 
