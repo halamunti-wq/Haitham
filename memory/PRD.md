@@ -30,6 +30,34 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### February 3, 2026 - Dashboard + Request UI Fixes ✅
+**Fixed worker dropdown, attachment support, and ensured dashboard components render correctly**
+
+**1. Worker Dropdown Fix (Swap + Task)**
+- Fixed `fetchWorkers` to handle both array and `{workers:[]}` response formats
+- Removed duplicate `/api/users/workers` endpoint from backend
+- Target worker dropdown now shows all workers (no watch restriction)
+
+**2. Task Attachment Support**
+- Added `POST /api/requests/:id/attachment` endpoint for file upload
+- Added `GET /api/uploads/:filename` endpoint to serve uploaded files
+- Worker can optionally attach files when completing tasks
+- Files stored in `/app/backend/uploads/` with unique names
+
+**3. Dashboard Components**
+- `ActiveBroadcasts.js`: Shows COMPLETED broadcasts within date range
+- `PendingRequestsCards.js`: Shows pending requests based on role
+  - Worker: PENDING_TARGET (swap), PENDING_WORKER/PROCESSING (task)
+  - Admin: PENDING_ADMIN (broadcast, swap, compensate)
+- Complete dialog includes optional file attachment for tasks
+
+**Files Changed:**
+- `/app/backend/server.py`: Added attachment endpoints, removed duplicate
+- `/app/frontend/src/components/RequestsTab.js`: Fixed fetchWorkers
+- `/app/frontend/src/components/PendingRequestsCards.js`: Added attachment UI
+
+---
+
 ### February 3, 2026 - Broadcast Workflow Complete (Stage 3) ✅
 **Yellow-themed Broadcast system with full approval workflow**
 
