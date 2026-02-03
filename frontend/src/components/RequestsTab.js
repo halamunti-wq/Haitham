@@ -157,17 +157,27 @@ export default function RequestsTab({ user, token, onRosterRefresh }) {
     }
   }, [compensateDialog, compensateForm.selectedMonth, user.id, currentYear, isAdmin]);
 
-  // Load target roster when swap target changes
+  // Load my roster when swap dialog opens or month changes
+  useEffect(() => {
+    if (swapDialog && !isAdmin) {
+      const loadMyRoster = async () => {
+        const shifts = await fetchRoster(user.id, currentYear, swapForm.my_month);
+        setSwapMyRoster(shifts);
+      };
+      loadMyRoster();
+    }
+  }, [swapDialog, swapForm.my_month, user.id, currentYear, isAdmin]);
+
+  // Load target roster when swap target user or month changes
   useEffect(() => {
     if (swapDialog && swapForm.target_user_id) {
       const loadTargetRoster = async () => {
-        const month = swapForm.target_date ? parseInt(swapForm.target_date.split("-")[1]) : new Date().getMonth() + 1;
-        const shifts = await fetchRoster(swapForm.target_user_id, currentYear, month);
-        setTargetRoster(shifts);
+        const shifts = await fetchRoster(swapForm.target_user_id, currentYear, swapForm.target_month);
+        setSwapTargetRoster(shifts);
       };
       loadTargetRoster();
     }
-  }, [swapDialog, swapForm.target_user_id, swapForm.target_date, currentYear]);
+  }, [swapDialog, swapForm.target_user_id, swapForm.target_month, currentYear]);
 
   // Create request handlers
   const handleCreateBroadcast = async () => {
