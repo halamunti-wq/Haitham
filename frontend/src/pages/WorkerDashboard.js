@@ -260,6 +260,9 @@ export default function WorkerDashboard({ user, token, onLogout }) {
           )}
         </div>
 
+        {/* Active Broadcasts Section */}
+        <ActiveBroadcasts token={token} />
+
         {/* Pending Requests Section */}
         <PendingRequestsCards user={user} token={token} />
 
