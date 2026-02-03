@@ -259,6 +259,9 @@ export default function WorkerDashboard({ user, token, onLogout }) {
           )}
         </div>
 
+        {/* Pending Requests Section */}
+        <PendingRequestsCards user={user} token={token} />
+
         <Tabs defaultValue="tasks" className="w-full">
           <TabsList className="grid w-full grid-cols-4 lg:grid-cols-8">
             <TabsTrigger value="tasks" data-testid="tasks-tab">Tasks</TabsTrigger>
