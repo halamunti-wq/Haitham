@@ -767,96 +767,205 @@ export default function RequestsTab({ user, token, onRosterRefresh }) {
       </Dialog>
 
       {/* Swap Dialog */}
-      <Dialog open={swapDialog} onOpenChange={setSwapDialog}>
-        <DialogContent className="max-w-lg">
+      <Dialog open={swapDialog} onOpenChange={(open) => {
+        setSwapDialog(open);
+        if (!open) {
+          setSwapForm({ 
+            my_month: new Date().getMonth() + 1, 
+            my_date: "", 
+            my_shift: "", 
+            target_user_id: "", 
+            target_month: new Date().getMonth() + 1,
+            target_date: "", 
+            target_shift: "" 
+          });
+          setSwapMyRoster({});
+          setSwapTargetRoster({});
+          setWorkerSearch("");
+        }
+      }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ArrowLeftRight className="w-5 h-5 text-green-600" />
               Create Swap Request
             </DialogTitle>
             <DialogDescription>
-              Request to swap shifts with another worker
+              Select your shift from roster, then choose target worker and their shift
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="p-3 bg-green-50 rounded-lg">
-              <h4 className="font-medium mb-2">Your Shift</h4>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label>Date</Label>
-                  <Input
-                    type="date"
-                    value={swapForm.my_date}
-                    onChange={(e) => setSwapForm({ ...swapForm, my_date: e.target.value })}
-                    data-testid="swap-my-date"
-                  />
-                </div>
-                <div>
-                  <Label>Shift Type</Label>
-                  <Select value={swapForm.my_shift} onValueChange={(v) => setSwapForm({ ...swapForm, my_shift: v })}>
-                    <SelectTrigger data-testid="swap-my-shift">
-                      <SelectValue placeholder="Select shift" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="M">M - Morning</SelectItem>
-                      <SelectItem value="E">E - Evening</SelectItem>
-                      <SelectItem value="N">N - Night</SelectItem>
-                      <SelectItem value="OFF">OFF</SelectItem>
-                      <SelectItem value="V">V - Vacation</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+            {/* My Shift Selection */}
+            <div className="p-3 bg-green-50 rounded-lg border border-green-200">
+              <h4 className="font-medium mb-2 text-green-800">Your Shift</h4>
+              <div className="flex items-center gap-2 mb-3">
+                <Label>Month:</Label>
+                <Select 
+                  value={String(swapForm.my_month)} 
+                  onValueChange={(v) => setSwapForm({ ...swapForm, my_month: parseInt(v), my_date: "", my_shift: "" })}
+                >
+                  <SelectTrigger className="w-[120px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MONTH_NAMES.map((name, idx) => (
+                      <SelectItem key={idx} value={String(idx + 1)}>{name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {swapForm.my_date && swapForm.my_shift && (
+                  <Badge className="bg-green-200 text-green-800 ml-2">
+                    Selected: Day {swapForm.my_date} ({swapForm.my_shift})
+                  </Badge>
+                )}
+              </div>
+              
+              <div className="grid grid-cols-7 gap-1 text-center text-xs">
+                {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(d => (
+                  <div key={d} className="font-medium text-muted-foreground p-1">{d}</div>
+                ))}
+                {Array.from({ length: new Date(currentYear, swapForm.my_month - 1, 1).getDay() }).map((_, i) => (
+                  <div key={`empty-${i}`} />
+                ))}
+                {Array.from({ length: getDaysInMonth(currentYear, swapForm.my_month) }).map((_, i) => {
+                  const day = i + 1;
+                  const shift = swapMyRoster[String(day)] || "";
+                  const displayShift = shift === "compensation" ? "C" : shift === "vacation" ? "V" : shift;
+                  const isSwappable = ["M", "E", "N", "OFF", "V", "vacation"].includes(shift);
+                  const isSelected = swapForm.my_date === String(day);
+                  
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      disabled={!isSwappable}
+                      onClick={() => setSwapForm({ ...swapForm, my_date: String(day), my_shift: displayShift === "V" ? "V" : shift })}
+                      className={`p-1 rounded text-xs ${
+                        isSelected 
+                          ? "bg-green-500 text-white ring-2 ring-green-700" 
+                          : isSwappable 
+                            ? "bg-white hover:bg-green-100 border cursor-pointer" 
+                            : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                      }`}
+                    >
+                      <div className="font-medium">{day}</div>
+                      <div className="text-[10px]">{displayShift || "-"}</div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
             
-            <div className="p-3 bg-blue-50 rounded-lg">
-              <h4 className="font-medium mb-2">Target Worker's Shift</h4>
-              <div className="space-y-2">
+            {/* Target Worker Selection */}
+            <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
+              <h4 className="font-medium mb-2 text-blue-800">Target Worker's Shift</h4>
+              
+              <div className="space-y-3">
                 <div>
-                  <Label>Target Worker</Label>
-                  <Select value={swapForm.target_user_id} onValueChange={(v) => setSwapForm({ ...swapForm, target_user_id: v })}>
+                  <Label>Search & Select Worker</Label>
+                  <Input
+                    placeholder="Type to search workers..."
+                    value={workerSearch}
+                    onChange={(e) => setWorkerSearch(e.target.value)}
+                    className="mb-2"
+                  />
+                  <Select 
+                    value={swapForm.target_user_id} 
+                    onValueChange={(v) => setSwapForm({ ...swapForm, target_user_id: v, target_date: "", target_shift: "" })}
+                  >
                     <SelectTrigger data-testid="swap-target-user">
                       <SelectValue placeholder="Select worker" />
                     </SelectTrigger>
                     <SelectContent>
-                      {workers.filter(w => w.id !== user.id).map(w => (
-                        <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>
-                      ))}
+                      {workers
+                        .filter(w => w.id !== user.id)
+                        .filter(w => !workerSearch || w.name.toLowerCase().includes(workerSearch.toLowerCase()))
+                        .map(w => (
+                          <SelectItem key={w.id} value={w.id}>
+                            {w.name} {w.watch_group ? `(${w.watch_group})` : ""}
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <Label>Date</Label>
-                    <Input
-                      type="date"
-                      value={swapForm.target_date}
-                      onChange={(e) => setSwapForm({ ...swapForm, target_date: e.target.value })}
-                      data-testid="swap-target-date"
-                    />
-                  </div>
-                  <div>
-                    <Label>Shift Type</Label>
-                    <Select value={swapForm.target_shift} onValueChange={(v) => setSwapForm({ ...swapForm, target_shift: v })}>
-                      <SelectTrigger data-testid="swap-target-shift">
-                        <SelectValue placeholder="Select shift" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="M">M - Morning</SelectItem>
-                        <SelectItem value="E">E - Evening</SelectItem>
-                        <SelectItem value="N">N - Night</SelectItem>
-                        <SelectItem value="OFF">OFF</SelectItem>
-                        <SelectItem value="V">V - Vacation</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+                
+                {swapForm.target_user_id && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <Label>Month:</Label>
+                      <Select 
+                        value={String(swapForm.target_month)} 
+                        onValueChange={(v) => setSwapForm({ ...swapForm, target_month: parseInt(v), target_date: "", target_shift: "" })}
+                      >
+                        <SelectTrigger className="w-[120px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {MONTH_NAMES.map((name, idx) => (
+                            <SelectItem key={idx} value={String(idx + 1)}>{name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {swapForm.target_date && swapForm.target_shift && (
+                        <Badge className="bg-blue-200 text-blue-800 ml-2">
+                          Selected: Day {swapForm.target_date} ({swapForm.target_shift})
+                        </Badge>
+                      )}
+                    </div>
+                    
+                    <div className="grid grid-cols-7 gap-1 text-center text-xs">
+                      {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(d => (
+                        <div key={d} className="font-medium text-muted-foreground p-1">{d}</div>
+                      ))}
+                      {Array.from({ length: new Date(currentYear, swapForm.target_month - 1, 1).getDay() }).map((_, i) => (
+                        <div key={`empty-${i}`} />
+                      ))}
+                      {Array.from({ length: getDaysInMonth(currentYear, swapForm.target_month) }).map((_, i) => {
+                        const day = i + 1;
+                        const shift = swapTargetRoster[String(day)] || "";
+                        const displayShift = shift === "compensation" ? "C" : shift === "vacation" ? "V" : shift;
+                        const isSwappable = ["M", "E", "N", "OFF", "V", "vacation"].includes(shift);
+                        const isSelected = swapForm.target_date === String(day);
+                        
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            disabled={!isSwappable}
+                            onClick={() => setSwapForm({ ...swapForm, target_date: String(day), target_shift: displayShift === "V" ? "V" : shift })}
+                            className={`p-1 rounded text-xs ${
+                              isSelected 
+                                ? "bg-blue-500 text-white ring-2 ring-blue-700" 
+                                : isSwappable 
+                                  ? "bg-white hover:bg-blue-100 border cursor-pointer" 
+                                  : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                            }`}
+                          >
+                            <div className="font-medium">{day}</div>
+                            <div className="text-[10px]">{displayShift || "-"}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
+            
+            {/* Summary */}
+            {swapForm.my_date && swapForm.my_shift && swapForm.target_date && swapForm.target_shift && (
+              <div className="p-3 bg-gray-50 rounded-lg border text-sm">
+                <strong>Summary:</strong> You will give your <span className="text-green-600 font-medium">{MONTH_NAMES[swapForm.my_month - 1]} {swapForm.my_date} ({swapForm.my_shift})</span> in exchange for <span className="text-blue-600 font-medium">{workers.find(w => w.id === swapForm.target_user_id)?.name}'s {MONTH_NAMES[swapForm.target_month - 1]} {swapForm.target_date} ({swapForm.target_shift})</span>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSwapDialog(false)}>Cancel</Button>
-            <Button onClick={handleCreateSwap} disabled={submitting} className="bg-green-500 hover:bg-green-600">
+            <Button 
+              onClick={handleCreateSwap} 
+              disabled={submitting || !swapForm.my_date || !swapForm.my_shift || !swapForm.target_user_id || !swapForm.target_date || !swapForm.target_shift} 
+              className="bg-green-500 hover:bg-green-600"
+            >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Submit Swap Request"}
             </Button>
           </DialogFooter>
