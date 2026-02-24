@@ -181,46 +181,37 @@ export default function WorkerDashboard({ user, token, onLogout }) {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-8">
-          <Card className="md:col-span-2 lg:col-span-1">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="w-5 h-5" />
-                Clock In/Out
+          {/* Active Shifts Card */}
+          <Card className="md:col-span-2 lg:col-span-2" data-testid="active-shifts-card">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Active Shifts ({onDutyData?.shift_name || "Loading..."})
               </CardTitle>
+              {onDutyData && (
+                <CardDescription>
+                  Muscat Time: {onDutyData.muscat_time} • {onDutyData.roster_date}
+                </CardDescription>
+              )}
             </CardHeader>
-            <CardContent className="space-y-4">
-              {activeShift ? (
-                <>
-                  <div className="p-4 bg-green-500/10 border-l-4 border-green-500 rounded" data-testid="active-shift-status">
-                    <p className="font-semibold text-green-600">Currently Clocked In</p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Started: {formatDateTime(activeShift.clock_in)}
-                    </p>
-                  </div>
-                  <Button 
-                    onClick={handleClockOut} 
-                    disabled={loading} 
-                    className="w-full h-16 text-lg active:scale-95"
-                    variant="destructive"
-                    data-testid="clock-out-btn"
-                  >
-                    Clock Out
-                  </Button>
-                </>
+            <CardContent>
+              {onDutyData ? (
+                <div>
+                  <div className="text-2xl font-bold mb-3">{onDutyData.on_duty_count} On Duty</div>
+                  {onDutyData.workers.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {onDutyData.workers.map((worker, idx) => (
+                        <Badge key={idx} variant={worker.user_id === user.id ? "default" : "secondary"} className="text-sm">
+                          {worker.user_name} ({worker.watch_group})
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No workers on roster for this shift</p>
+                  )}
+                </div>
               ) : (
-                <>
-                  <div className="p-4 bg-secondary rounded" data-testid="no-active-shift-status">
-                    <p className="text-sm text-muted-foreground">Not currently clocked in</p>
-                  </div>
-                  <Button 
-                    onClick={handleClockIn} 
-                    disabled={loading} 
-                    className="w-full h-16 text-lg clock-in-pulse active:scale-95"
-                    data-testid="clock-in-btn"
-                  >
-                    Clock In
-                  </Button>
-                </>
+                <p className="text-muted-foreground">Loading shift data...</p>
               )}
             </CardContent>
           </Card>
@@ -265,6 +256,45 @@ export default function WorkerDashboard({ user, token, onLogout }) {
             </Card>
           )}
         </div>
+
+        {/* Performance Ranking Section */}
+        {performanceRanking && performanceRanking.rankings && performanceRanking.rankings.length > 0 && (
+          <Card className="mb-8" data-testid="performance-ranking-card">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Medal className="w-5 h-5" />
+                Performance Ranking ({performanceRanking.month})
+              </CardTitle>
+              <CardDescription>See where you stand this month</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {performanceRanking.rankings.slice(0, 5).map((worker) => (
+                  <div key={worker.user_id} className={`flex items-center justify-between p-3 rounded-lg ${worker.user_id === user.id ? 'bg-primary/10 border border-primary' : 'bg-secondary/50'}`}>
+                    <div className="flex items-center gap-3">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm ${
+                        worker.rank === 1 ? 'bg-yellow-500' : 
+                        worker.rank === 2 ? 'bg-gray-400' : 
+                        worker.rank === 3 ? 'bg-amber-600' : 'bg-muted-foreground'
+                      }`}>
+                        {worker.rank}
+                      </div>
+                      <div>
+                        <p className="font-medium">{worker.user_name} {worker.user_id === user.id && "(You)"}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Points: {worker.total_points?.toFixed(0) || 0} | Errors: {worker.error_count} | Awards: {worker.achievement_count}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant={worker.grade === 'A' ? 'default' : 'secondary'} className={getGradeColor(worker.grade) + ' text-white'}>
+                      {worker.grade}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Active Broadcasts Section */}
         <ActiveBroadcasts token={token} />
