@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../co
 import { Badge } from "../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { toast } from "sonner";
-import { Clock, CheckCircle, AlertCircle, MessageSquare, Trophy, UserCircle, LogOut, RefreshCw, Calendar } from "lucide-react";
+import { Clock, CheckCircle, AlertCircle, MessageSquare, Trophy, UserCircle, LogOut, RefreshCw, Calendar, Medal } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -36,6 +36,8 @@ export default function WorkerDashboard({ user, token, onLogout }) {
   const [workers, setWorkers] = useState([]);
   const [allUsers, setAllUsers] = useState([]); // All users for private messaging
   const [loading, setLoading] = useState(false);
+  const [onDutyData, setOnDutyData] = useState(null);
+  const [performanceRanking, setPerformanceRanking] = useState(null);
   const [swapDialog, setSwapDialog] = useState(false);
   const [swapData, setSwapData] = useState({ target_id: "", shift_date: "", reason: "" });
 
