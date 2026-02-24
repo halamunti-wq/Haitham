@@ -30,6 +30,45 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### February 24, 2026 - UI Cleanup & Dashboard Enhancements ✅
+**Removed redundant stat boxes and tabs, added Active Shifts and Performance Ranking sections**
+
+**Changes Made:**
+
+**1. Stat Box Removals (Both Dashboards):**
+- Removed "Pending Tasks" stat box
+- Removed "Total Errors" stat box  
+- Removed "Clock In/Out" card from Worker Dashboard
+
+**2. Active Shifts Section (New):**
+- Added `/api/shifts/on-duty` endpoint using Muscat timezone (GMT+4)
+- Shift times: Morning (M) 07:00-15:00, Evening (E) 15:00-23:00, Night (N) 23:00-07:00
+- Displays current shift type, Muscat time, roster date
+- Shows list of on-duty workers from roster with watch groups
+- Badge highlights current user on Worker Dashboard
+
+**3. Performance Ranking Section (New):**
+- Added `/api/performance/ranking` endpoint
+- Shows top 5 performers for current month
+- Ranked list with gold/silver/bronze styling for top 3
+- Displays: name, points, errors, achievements, grade badge
+- Worker Dashboard highlights current user's position
+
+**4. Tab Removals:**
+- **Admin Dashboard:** Removed Tasks, Broadcast, Swaps tabs (now 7 tabs: Users, Errors, Private, Roaster, Requests, Awards, Performance)
+- **Worker Dashboard:** Removed Messages, Swaps tabs (now 6 tabs: Tasks, Private, Roaster, My Shifts, Requests, Awards)
+
+**Backend Endpoints Added:**
+- `GET /api/shifts/on-duty` - Returns current shift info with on-duty workers
+- `GET /api/performance/ranking` - Returns ranked performance list
+
+**Files Changed:**
+- `/app/backend/server.py`: Added timezone-aware shift calculation and ranking endpoints
+- `/app/frontend/src/pages/AdminDashboard.js`: UI cleanup, new sections
+- `/app/frontend/src/pages/WorkerDashboard.js`: UI cleanup, new sections
+
+---
+
 ### February 3, 2026 - Dashboard + Request UI Fixes ✅
 **Fixed worker dropdown, attachment support, and ensured dashboard components render correctly**
 
