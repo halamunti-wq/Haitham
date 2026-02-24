@@ -288,7 +288,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-8">
           <Card data-testid="stat-workers">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Workers</CardTitle>
@@ -298,30 +298,37 @@ export default function AdminDashboard({ user, token, onLogout }) {
             </CardContent>
           </Card>
 
-          <Card data-testid="stat-active-shifts">
+          <Card data-testid="stat-active-shifts" className="md:col-span-2 lg:col-span-2">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Active Shifts</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Active Shifts ({onDutyData?.shift_name || "Loading..."})
+              </CardTitle>
+              {onDutyData && (
+                <CardDescription>
+                  Muscat Time: {onDutyData.muscat_time} • {onDutyData.roster_date}
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">{shifts.filter(s => s.status === 'active').length}</div>
-            </CardContent>
-          </Card>
-
-          <Card data-testid="stat-pending-tasks">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Pending Tasks</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{tasks.filter(t => t.status === 'pending').length}</div>
-            </CardContent>
-          </Card>
-
-          <Card data-testid="stat-total-errors">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Total Errors</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{errors.length}</div>
+              {onDutyData ? (
+                <div>
+                  <div className="text-2xl font-bold mb-3">{onDutyData.on_duty_count} On Duty</div>
+                  {onDutyData.workers.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {onDutyData.workers.map((worker, idx) => (
+                        <Badge key={idx} variant="secondary" className="text-sm">
+                          {worker.user_name} ({worker.watch_group})
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No workers on roster for this shift</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-muted-foreground">Loading shift data...</p>
+              )}
             </CardContent>
           </Card>
         </div>
