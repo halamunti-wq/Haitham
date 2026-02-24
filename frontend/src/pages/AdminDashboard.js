@@ -557,7 +557,7 @@ export default function AdminDashboard({ user, token, onLogout }) {
             <RoasterManagement user={user} token={token} workers={users} />
           </TabsContent>
 
-          <TabsContent value="broadcasts" className="space-y-4">
+          <TabsContent value="requests" className="space-y-4">
             <RequestsTab user={user} token={token} onRosterRefresh={fetchData} />
           </TabsContent>
 
