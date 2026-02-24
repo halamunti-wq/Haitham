@@ -356,6 +356,45 @@ export default function AdminDashboard({ user, token, onLogout }) {
           </Card>
         )}
 
+        {/* Performance Ranking Section */}
+        {performanceRanking && performanceRanking.rankings && performanceRanking.rankings.length > 0 && (
+          <Card className="mb-8" data-testid="performance-ranking-card">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Medal className="w-5 h-5" />
+                Performance Ranking ({performanceRanking.month})
+              </CardTitle>
+              <CardDescription>Top performers this month</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {performanceRanking.rankings.slice(0, 5).map((worker) => (
+                  <div key={worker.user_id} className="flex items-center justify-between p-3 bg-secondary/50 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm ${
+                        worker.rank === 1 ? 'bg-yellow-500' : 
+                        worker.rank === 2 ? 'bg-gray-400' : 
+                        worker.rank === 3 ? 'bg-amber-600' : 'bg-muted-foreground'
+                      }`}>
+                        {worker.rank}
+                      </div>
+                      <div>
+                        <p className="font-medium">{worker.user_name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Points: {worker.total_points?.toFixed(0) || 0} | Errors: {worker.error_count} | Awards: {worker.achievement_count}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant={worker.grade === 'A' ? 'default' : 'secondary'} className={getGradeColor(worker.grade) + ' text-white'}>
+                      {worker.grade}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Active Broadcasts Section */}
         <ActiveBroadcasts token={token} />
 
