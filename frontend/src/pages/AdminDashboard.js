@@ -402,15 +402,12 @@ export default function AdminDashboard({ user, token, onLogout }) {
         <PendingRequestsCards user={user} token={token} onRefreshNeeded={fetchData} />
 
         <Tabs defaultValue="users" className="w-full">
-          <TabsList className="grid w-full grid-cols-5 lg:grid-cols-10">
+          <TabsList className="grid w-full grid-cols-4 lg:grid-cols-7">
             <TabsTrigger value="users" data-testid="admin-users-tab">Users</TabsTrigger>
-            <TabsTrigger value="tasks" data-testid="admin-tasks-tab">Tasks</TabsTrigger>
             <TabsTrigger value="errors" data-testid="admin-errors-tab">Errors</TabsTrigger>
-            <TabsTrigger value="messages" data-testid="admin-messages-tab">Broadcast</TabsTrigger>
             <TabsTrigger value="private" data-testid="admin-private-tab">Private</TabsTrigger>
             <TabsTrigger value="roaster" data-testid="admin-roaster-tab">Roaster</TabsTrigger>
-            <TabsTrigger value="swaps" data-testid="admin-swaps-tab">Swaps</TabsTrigger>
-            <TabsTrigger value="broadcasts" data-testid="admin-broadcasts-tab">Requests</TabsTrigger>
+            <TabsTrigger value="requests" data-testid="admin-requests-tab">Requests</TabsTrigger>
             <TabsTrigger value="achievements" data-testid="admin-achievements-tab">Awards</TabsTrigger>
             <TabsTrigger value="performance" data-testid="admin-performance-tab">Performance</TabsTrigger>
           </TabsList>
