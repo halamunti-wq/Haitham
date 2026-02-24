@@ -51,7 +51,7 @@ export default function WorkerDashboard({ user, token, onLogout }) {
 
   const fetchData = async () => {
     try {
-      const [activeShiftRes, shiftsRes, tasksRes, messagesRes, errorsRes, performanceRes, swapsRes, workersRes, allUsersRes] = await Promise.all([
+      const [activeShiftRes, shiftsRes, tasksRes, messagesRes, errorsRes, performanceRes, swapsRes, workersRes, allUsersRes, onDutyRes, rankingRes] = await Promise.all([
         axios.get(`${API}/shifts/active`, config),
         axios.get(`${API}/shifts/my-shifts`, config),
         axios.get(`${API}/tasks/my-tasks`, config),
@@ -60,7 +60,9 @@ export default function WorkerDashboard({ user, token, onLogout }) {
         axios.get(`${API}/performance`, config),
         axios.get(`${API}/shift-swaps`, config),
         axios.get(`${API}/users/workers`, config).catch(() => ({ data: [] })), // Workers for swap dropdown
-        axios.get(`${API}/users/all`, config).catch(() => ({ data: [] })) // All users for messaging
+        axios.get(`${API}/users/all`, config).catch(() => ({ data: [] })), // All users for messaging
+        axios.get(`${API}/shifts/on-duty`, config),
+        axios.get(`${API}/performance/ranking`, config)
       ]);
       setActiveShift(activeShiftRes.data);
       setShifts(shiftsRes.data);
@@ -71,6 +73,8 @@ export default function WorkerDashboard({ user, token, onLogout }) {
       setShiftSwaps(swapsRes.data);
       setWorkers(workersRes.data || []);
       setAllUsers(allUsersRes.data || []);
+      setOnDutyData(onDutyRes.data);
+      setPerformanceRanking(rankingRes.data);
     } catch (error) {
       console.error("Error fetching data:", error);
     }
