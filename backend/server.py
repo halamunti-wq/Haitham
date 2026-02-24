@@ -741,6 +741,116 @@ async def get_all_shifts(current_admin: User = Depends(get_current_admin)):
             shift['clock_out'] = datetime.fromisoformat(shift['clock_out'])
     return shifts
 
+
+# Helper function to get current shift type based on Muscat time
+def get_current_shift_type_muscat():
+    """
+    Determine current shift type based on Muscat time (GMT+4):
+    - Morning (M): 07:00 - 15:00
+    - Evening (E): 15:00 - 23:00
+    - Night (N): 23:00 - 07:00
+    """
+    # Muscat is UTC+4
+    muscat_offset = timedelta(hours=4)
+    utc_now = datetime.now(timezone.utc)
+    muscat_now = utc_now + muscat_offset
+    current_hour = muscat_now.hour
+    
+    if 7 <= current_hour < 15:
+        return "M", muscat_now.strftime("%Y-%m-%d")
+    elif 15 <= current_hour < 23:
+        return "E", muscat_now.strftime("%Y-%m-%d")
+    else:
+        # Night shift spans midnight
+        # If after midnight (0-6), shift belongs to previous day's roster
+        if current_hour < 7:
+            # Get yesterday's date for the roster
+            yesterday = muscat_now - timedelta(days=1)
+            return "N", yesterday.strftime("%Y-%m-%d")
+        else:
+            # 23:00 onwards, use today's date
+            return "N", muscat_now.strftime("%Y-%m-%d")
+
+@api_router.get("/shifts/on-duty")
+async def get_on_duty_workers(current_user: User = Depends(get_current_user)):
+    """
+    Get list of workers currently on duty based on their roster and Muscat time.
+    Returns shift type and list of on-duty worker names.
+    """
+    shift_type, roster_date = get_current_shift_type_muscat()
+    
+    # Parse the date to get year, month, day
+    date_parts = roster_date.split("-")
+    year = int(date_parts[0])
+    month = int(date_parts[1])
+    day = str(int(date_parts[2]))  # Remove leading zeros for dict key
+    
+    # Query roster_grids for users with matching shift on this date
+    roster_entries = await db.roster_grids.find(
+        {"year": year, "month": month},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    on_duty_workers = []
+    for entry in roster_entries:
+        shifts = entry.get("shifts", {})
+        user_shift = shifts.get(day, "")
+        
+        # Check if user's shift matches current shift type
+        if user_shift == shift_type:
+            on_duty_workers.append({
+                "user_id": entry.get("user_id"),
+                "user_name": entry.get("user_name"),
+                "watch_group": entry.get("watch_group", "")
+            })
+    
+    # Get Muscat time for display
+    muscat_offset = timedelta(hours=4)
+    utc_now = datetime.now(timezone.utc)
+    muscat_now = utc_now + muscat_offset
+    
+    return {
+        "shift_type": shift_type,
+        "shift_name": {"M": "Morning", "E": "Evening", "N": "Night"}.get(shift_type, shift_type),
+        "roster_date": roster_date,
+        "muscat_time": muscat_now.strftime("%H:%M"),
+        "on_duty_count": len(on_duty_workers),
+        "workers": on_duty_workers
+    }
+
+@api_router.get("/performance/ranking")
+async def get_performance_ranking(current_user: User = Depends(get_current_user)):
+    """
+    Get performance ranking of all workers for the current month.
+    """
+    current_month = datetime.now(timezone.utc).strftime('%Y-%m')
+    perfs = await db.performance.find(
+        {"month": current_month, "is_annual": False},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Sort by total_points (highest first)
+    sorted_perfs = sorted(perfs, key=lambda x: x.get('total_points', 0), reverse=True)
+    
+    # Add rank to each performance
+    ranked_perfs = []
+    for i, perf in enumerate(sorted_perfs):
+        ranked_perfs.append({
+            "rank": i + 1,
+            "user_id": perf.get("user_id"),
+            "user_name": perf.get("user_name"),
+            "grade": perf.get("grade", "N/A"),
+            "total_points": perf.get("total_points", 0),
+            "error_count": perf.get("error_count", 0),
+            "achievement_count": perf.get("achievement_count", 0)
+        })
+    
+    return {
+        "month": current_month,
+        "rankings": ranked_perfs
+    }
+
+
 # Error routes
 @api_router.post("/errors", response_model=ErrorRecord)
 async def create_error(error: ErrorCreate, current_admin: User = Depends(get_current_admin)):
