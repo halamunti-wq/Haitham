@@ -394,10 +394,6 @@ export default function WorkerDashboard({ user, token, onLogout }) {
             </div>
           </TabsContent>
 
-          <TabsContent value="swaps" className="space-y-4">
-            <ShiftSwapManagement user={user} token={token} workers={workers} onUpdate={fetchData} />
-          </TabsContent>
-
           <TabsContent value="private" className="space-y-4">
             <PrivateMessaging user={user} token={token} workers={allUsers} />
           </TabsContent>
@@ -406,7 +402,7 @@ export default function WorkerDashboard({ user, token, onLogout }) {
             <RoasterManagement user={user} token={token} workers={workers} />
           </TabsContent>
 
-          <TabsContent value="broadcasts" className="space-y-4">
+          <TabsContent value="requests" className="space-y-4">
             <RequestsTab user={user} token={token} />
           </TabsContent>
 
