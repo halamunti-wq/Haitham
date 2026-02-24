@@ -11,7 +11,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "../components/ui/dialog";
 import { toast } from "sonner";
-import { Trophy, MessageSquare, AlertTriangle, Users, ClipboardList, LogOut, UserCircle, RefreshCw, Send, CheckCircle, XCircle, Edit, Trash2 } from "lucide-react";
+import { Trophy, MessageSquare, AlertTriangle, Users, ClipboardList, LogOut, UserCircle, RefreshCw, Send, CheckCircle, XCircle, Edit, Trash2, Clock, Medal } from "lucide-react";
 import PrivateMessaging from "../components/PrivateMessaging";
 import RoasterManagement from "../components/RoasterManagement";
 import AchievementManagement from "../components/AchievementManagement";
@@ -37,6 +37,8 @@ export default function AdminDashboard({ user, token, onLogout }) {
   const [employeeOfMonth, setEmployeeOfMonth] = useState(null);
   const [shiftSwaps, setShiftSwaps] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [onDutyData, setOnDutyData] = useState(null);
+  const [performanceRanking, setPerformanceRanking] = useState(null);
 
   const [messageDialog, setMessageDialog] = useState(false);
   const [messageContent, setMessageContent] = useState("");
