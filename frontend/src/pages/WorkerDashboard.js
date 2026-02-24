@@ -371,34 +371,6 @@ export default function WorkerDashboard({ user, token, onLogout }) {
             </div>
           </TabsContent>
 
-          <TabsContent value="messages" className="space-y-4">
-            <h2 className="text-2xl font-bold tracking-tight">Admin Messages</h2>
-            <div className="grid gap-4">
-              {messages.length === 0 ? (
-                <Card>
-                  <CardContent className="p-8 text-center text-muted-foreground">
-                    No messages yet
-                  </CardContent>
-                </Card>
-              ) : (
-                messages.map((message) => (
-                  <Card key={message.id} data-testid={`message-${message.id}`}>
-                    <CardHeader>
-                      <div className="flex items-center gap-2">
-                        <MessageSquare className="w-5 h-5 text-primary" />
-                        <CardTitle className="text-lg">From {message.from_admin_name}</CardTitle>
-                      </div>
-                      <CardDescription>{formatDateTime(message.broadcast_time)}</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="leading-relaxed">{message.content}</p>
-                    </CardContent>
-                  </Card>
-                ))
-              )}
-            </div>
-          </TabsContent>
-
           <TabsContent value="shifts" className="space-y-4">
             <h2 className="text-2xl font-bold tracking-tight">Shift History</h2>
             <div className="grid gap-4">
