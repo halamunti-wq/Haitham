@@ -2,7 +2,7 @@
 
 ## Original Problem Statement
 Build a comprehensive shift worker management application with:
-- Reminders for workers to sign in
+- Reminders for employees to sign in
 - A system for recording incidents
 - A messaging option
 - User-specific preferences
@@ -11,15 +11,15 @@ Build a comprehensive shift worker management application with:
 ## Core Requirements
 - **Authentication:** Login by username/password (previously email), Admin-only user registration
 - **User Management (Admin):** View, create, edit, delete all users with Watch Group assignment
-- **Dashboards & Roles:** Separate dashboards for admins and workers, Profile page with photo upload and password change, Light/Dark theme selection
+- **Dashboards & Roles:** Separate dashboards for admins and employees, Profile page with photo upload and password change, Light/Dark theme selection
 - **Roster:** PDF upload/preview/download + Manual Roster Grid Editor
-- **Tasks:** Admins can create and distribute tasks to workers
-- **Incidents/Errors:** Admins can log errors against workers
+- **Tasks:** Admins can create and distribute tasks to employees
+- **Incidents/Errors:** Admins can log errors against employees
 - **Shift Swaps:** Multi-stage approval process with edit/delete history
 - **Messaging:** Broadcast messages (admin) + Private messages (all users)
 - **Performance:** Point-based system with grades (A-F), achievements tracking
 - **Requests System:** Unified request system with Broadcast, Swap, Compensate, and Task workflows
-- **Notebook System:** Shared shift notes with time-window access control
+- **Logs System:** Shared shift logs with time-window access control and display_name support
 - **Admin Templates:** Upload default templates for system exports
 
 ## Technology Stack
@@ -31,6 +31,82 @@ Build a comprehensive shift worker management application with:
 ---
 
 ## What's Been Implemented
+
+### March 3, 2026 - Logs & Active Shifts Bug Fix ✅
+**Fixed database collection name typo causing Logs and Active Shifts to show empty data**
+
+**Bug Fixed:**
+- Backend was using `db.roster_grids` (plural) instead of `db.roster_grid` (singular) in 4 locations
+- This caused `/api/shifts/on-duty` and `/api/notebook/notes/today` to return empty arrays
+- Affected endpoints: shift access check, on-duty workers, notebook access, today's logs
+
+**Files Changed:**
+- `/app/backend/server.py` - Fixed 4 occurrences of `roster_grids` → `roster_grid`
+
+**Result:**
+- Active Shifts now correctly shows on-duty employees (3 workers on Morning shift)
+- Logs section now shows 4 employee shift records with nested user notes
+- HTM's test note properly appears nested under their shift record
+
+---
+
+### March 3, 2026 - Worker→Employee Rename, Display Name, Logs Refactor ✅
+**Global rename from Worker to Employee, added display_name field, refactored Notebook to Logs**
+
+**Changes Made:**
+
+**1. Global Naming Update (Worker → Employee):**
+- All UI text changed from "Worker" to "Employee"
+- Stats card: "Total Employees"
+- Role labels: "Employee" instead of "worker"
+- Shift messages: "No employees on roster for this shift"
+- User management: role dropdown shows "Employee"
+
+**2. Display Name Feature:**
+- Added `display_name` field to User model in backend
+- Profile page: new "Display Name" input with Save button
+- Display name shown across system (sidebar, logs, active shifts)
+- Fallback to username if display_name not set
+
+**3. Logs Refactor (formerly Notebook):**
+- Renamed "Shift Notebook" to "Logs" throughout UI
+- Created new `/app/frontend/src/components/LogsSection.js`
+- Shows shift records for employees on active shift
+- Each employee record expandable to show their notes
+- Admin notes shown separately in "Admin Notes" section
+- Collapsible design with nested user notes
+
+**4. Active Shifts Integration:**
+- Now shows `display_name` (fallback to username)
+- Excludes admin users from active shift list
+- Integrated with roster grid for accurate data
+
+**5. Logs Access Rules:**
+- Access windows based on Muscat time:
+  - Morning: 06:00-16:00 (M shift employees)
+  - Evening: 14:00-00:00 (E shift employees)
+  - Night: 22:00-08:00 (N shift employees)
+- Admins always have full access
+- Non-active employees see view-only mode
+
+**Backend Changes:**
+- Added `display_name` to User, UserCreate, AdminUserCreate models
+- Added `PUT /api/users/display-name` endpoint
+- Added `GET /api/users/me` endpoint
+- Updated `/api/shifts/on-duty` to exclude admins and use display_name
+- Updated `/api/notebook/access` to return display_name
+- Updated `/api/notebook/notes/today` to return shift records with nested notes
+
+**Files Changed:**
+- `/app/backend/server.py` - Added display_name support, logs access, shift records
+- `/app/frontend/src/components/DashboardLayout.js` - getRoleLabel helper, display_name
+- `/app/frontend/src/components/LogsSection.js` - NEW (replaced NotebookSection)
+- `/app/frontend/src/components/UserManagement.js` - Worker→Employee rename
+- `/app/frontend/src/pages/AdminDashboard.js` - Employees, LogsSection
+- `/app/frontend/src/pages/WorkerDashboard.js` - Employees, LogsSection
+- `/app/frontend/src/pages/ProfilePage.js` - Display Name field
+
+---
 
 ### March 3, 2026 - Notebook, Time Display, Mobile Menu Fix & Template Upload ✅
 **Added shift notebook system, live time displays, mobile menu scrollability, and admin template upload**

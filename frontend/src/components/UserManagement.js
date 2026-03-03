@@ -133,30 +133,30 @@ export default function UserManagement({ token, users, onUpdate }) {
             </CardContent>
           </Card>
         ) : (
-          users.map((worker) => (
-            <Card key={worker.id} data-testid={`worker-${worker.id}`}>
+          users.map((userItem) => (
+            <Card key={userItem.id} data-testid={`user-${userItem.id}`}>
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <CardTitle>{worker.name}</CardTitle>
-                      <Badge variant={worker.role === 'admin' ? 'default' : 'secondary'}>
-                        {worker.role}
+                      <CardTitle>{userItem.display_name || userItem.name}</CardTitle>
+                      <Badge variant={userItem.role === 'admin' ? 'default' : 'secondary'}>
+                        {userItem.role === 'admin' ? 'Admin' : 'Employee'}
                       </Badge>
-                      {worker.watch_group && (
+                      {userItem.watch_group && (
                         <Badge variant="outline" className="text-xs">
-                          {worker.watch_group === "ADMIN" ? "Admin" : `${worker.watch_group} Watch`}
+                          {userItem.watch_group === "ADMIN" ? "Admin" : `${userItem.watch_group} Watch`}
                         </Badge>
                       )}
                     </div>
-                    <CardDescription>{worker.email}</CardDescription>
+                    <CardDescription>@{userItem.name} • {userItem.email}</CardDescription>
                   </div>
                   <div className="flex gap-2 flex-wrap justify-end">
                     <Button 
                       size="sm" 
                       variant="outline" 
-                      onClick={() => openWatchGroupDialog(worker)}
-                      data-testid={`watch-group-${worker.id}`}
+                      onClick={() => openWatchGroupDialog(userItem)}
+                      data-testid={`watch-group-${userItem.id}`}
                     >
                       <Users className="w-4 h-4 mr-2" />
                       Watch
@@ -164,8 +164,8 @@ export default function UserManagement({ token, users, onUpdate }) {
                     <Button 
                       size="sm" 
                       variant="outline" 
-                      onClick={() => openEditDialog(worker)}
-                      data-testid={`edit-user-${worker.id}`}
+                      onClick={() => openEditDialog(userItem)}
+                      data-testid={`edit-user-${userItem.id}`}
                     >
                       <Edit className="w-4 h-4 mr-2" />
                       Edit
@@ -173,8 +173,8 @@ export default function UserManagement({ token, users, onUpdate }) {
                     <Button 
                       size="sm" 
                       variant="outline" 
-                      onClick={() => { setSelectedUser(worker); setResetDialog(true); }}
-                      data-testid={`reset-password-${worker.id}`}
+                      onClick={() => { setSelectedUser(userItem); setResetDialog(true); }}
+                      data-testid={`reset-password-${userItem.id}`}
                     >
                       <Key className="w-4 h-4 mr-2" />
                       Reset Password
@@ -182,8 +182,8 @@ export default function UserManagement({ token, users, onUpdate }) {
                     <Button 
                       size="sm" 
                       variant="destructive" 
-                      onClick={() => openDeleteDialog(worker)}
-                      data-testid={`delete-user-${worker.id}`}
+                      onClick={() => openDeleteDialog(userItem)}
+                      data-testid={`delete-user-${userItem.id}`}
                     >
                       <Trash2 className="w-4 h-4 mr-2" />
                       Delete
@@ -193,8 +193,8 @@ export default function UserManagement({ token, users, onUpdate }) {
               </CardHeader>
               <CardContent>
                 <div className="text-sm text-muted-foreground">
-                  <p>ID: {worker.id}</p>
-                  <p>Joined: {formatDateTime(worker.created_at)}</p>
+                  <p>ID: {userItem.id}</p>
+                  <p>Joined: {formatDateTime(userItem.created_at)}</p>
                 </div>
               </CardContent>
             </Card>
@@ -260,7 +260,7 @@ export default function UserManagement({ token, users, onUpdate }) {
                 onChange={(e) => setEditData({ ...editData, role: e.target.value })}
                 data-testid="edit-user-role"
               >
-                <option value="worker">Worker</option>
+                <option value="worker">Employee</option>
                 <option value="admin">Admin</option>
               </select>
             </div>

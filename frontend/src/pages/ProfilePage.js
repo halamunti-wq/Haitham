@@ -20,6 +20,7 @@ export default function ProfilePage({ user, token, onLogout }) {
     theme: "light"
   });
   const [loading, setLoading] = useState(false);
+  const [displayName, setDisplayName] = useState(user.display_name || "");
   const [photoDialog, setPhotoDialog] = useState(false);
   const [photoUrl, setPhotoUrl] = useState("");
   const [uploadMethod, setUploadMethod] = useState("url"); // "url" or "file"
@@ -43,6 +44,7 @@ export default function ProfilePage({ user, token, onLogout }) {
     if (user.preferences) {
       setPreferences(user.preferences);
     }
+    setDisplayName(user.display_name || "");
     if (user.role === "admin") {
       fetchTemplateInfo();
     }
@@ -129,6 +131,24 @@ export default function ProfilePage({ user, token, onLogout }) {
       setPasswordData({ old_password: "", new_password: "", confirm_password: "" });
     } catch (error) {
       toast.error(error.response?.data?.detail || "Failed to change password");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateDisplayName = async () => {
+    if (!displayName.trim()) {
+      toast.error("Display name cannot be empty");
+      return;
+    }
+    setLoading(true);
+    try {
+      await axios.put(`${API}/users/display-name`, { display_name: displayName.trim() }, config);
+      toast.success("Display name updated!");
+      // Trigger a page reload or user refresh to update the display
+      window.location.reload();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to update display name");
     } finally {
       setLoading(false);
     }
@@ -289,8 +309,30 @@ export default function ProfilePage({ user, token, onLogout }) {
             </div>
 
             <div>
-              <Label className="text-sm text-muted-foreground">Name</Label>
+              <Label className="text-sm text-muted-foreground">Username</Label>
               <p className="text-lg font-semibold">{user.name}</p>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm text-muted-foreground">Display Name</Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Enter your display name..."
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="flex-1"
+                  data-testid="display-name-input"
+                />
+                <Button 
+                  onClick={handleUpdateDisplayName} 
+                  disabled={loading || displayName === (user.display_name || "")}
+                  size="sm"
+                  data-testid="save-display-name-btn"
+                >
+                  <Save className="w-4 h-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Save</span>
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">This name will be shown across the system instead of your username</p>
             </div>
             <div>
               <Label className="text-sm text-muted-foreground">Email</Label>
@@ -298,7 +340,7 @@ export default function ProfilePage({ user, token, onLogout }) {
             </div>
             <div>
               <Label className="text-sm text-muted-foreground">Role</Label>
-              <p className="text-lg font-semibold capitalize">{user.role}</p>
+              <p className="text-lg font-semibold">{user.role === "admin" ? "Admin" : "Employee"}</p>
             </div>
             <div>
               <Label className="text-sm text-muted-foreground">User ID</Label>

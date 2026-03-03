@@ -212,7 +212,9 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     name: str
+    display_name: Optional[str] = None
     role: str = "worker"  # worker or admin
+    watch_group: Optional[str] = None
 
 class UserLogin(BaseModel):
     username: str  # Can be name or email
@@ -223,10 +225,17 @@ class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     email: EmailStr
     name: str
+    display_name: Optional[str] = None  # Visible display name, fallback to name if empty
     role: str
     photo_url: Optional[str] = None
     preferences: dict = Field(default_factory=dict)
+    watch_group: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    
+    @property
+    def visible_name(self) -> str:
+        """Return display_name if set, otherwise name"""
+        return self.display_name if self.display_name else self.name
 
 class UserPreferences(BaseModel):
     notifications: bool = True
@@ -438,9 +447,13 @@ class AdminUserCreate(BaseModel):
     email: EmailStr
     password: str
     name: str
+    display_name: Optional[str] = None
     phone: Optional[str] = None
     role: str = "worker"
     watch_group: Optional[str] = None  # A, B, C, D, E, F, or ADMIN
+
+class DisplayNameUpdate(BaseModel):
+    display_name: str
 
 # Roster Grid Models
 class RosterGridCell(BaseModel):
@@ -628,6 +641,24 @@ async def update_preferences(prefs: UserPreferences, current_user: User = Depend
     )
     return {"message": "Preferences updated"}
 
+@api_router.put("/users/display-name")
+async def update_display_name(data: DisplayNameUpdate, current_user: User = Depends(get_current_user)):
+    """Update user's display name"""
+    await db.users.update_one(
+        {"id": current_user.id},
+        {"$set": {"display_name": data.display_name}}
+    )
+    return {"message": "Display name updated", "display_name": data.display_name}
+
+@api_router.get("/users/me")
+async def get_current_user_full(current_user: User = Depends(get_current_user)):
+    """Get current user's full profile including display_name"""
+    user = await db.users.find_one({"id": current_user.id}, {"_id": 0, "password_hash": 0})
+    if user:
+        if isinstance(user.get('created_at'), str):
+            user['created_at'] = datetime.fromisoformat(user['created_at'])
+    return user
+
 @api_router.put("/users/change-password")
 async def change_password(password_data: PasswordChange, current_user: User = Depends(get_current_user)):
     # Get user with password
@@ -794,8 +825,9 @@ def get_current_shift_type_muscat():
 @api_router.get("/shifts/on-duty")
 async def get_on_duty_workers(current_user: User = Depends(get_current_user)):
     """
-    Get list of workers currently on duty based on their roster and Muscat time.
-    Returns shift type and list of on-duty worker names.
+    Get list of employees currently on duty based on their roster and Muscat time.
+    Returns shift type and list of on-duty employee names.
+    Excludes admin users from the active shift list.
     """
     shift_type, roster_date = get_current_shift_type_muscat()
     
@@ -805,22 +837,36 @@ async def get_on_duty_workers(current_user: User = Depends(get_current_user)):
     month = int(date_parts[1])
     day = str(int(date_parts[2]))  # Remove leading zeros for dict key
     
-    # Query roster_grids for users with matching shift on this date
-    roster_entries = await db.roster_grids.find(
+    # Query roster_grid for users with matching shift on this date
+    roster_entries = await db.roster_grid.find(
         {"year": year, "month": month},
         {"_id": 0}
     ).to_list(1000)
+    
+    # Get all users to check roles and get display_name
+    all_users = await db.users.find({}, {"_id": 0, "id": 1, "role": 1, "name": 1, "display_name": 1}).to_list(1000)
+    user_info_map = {u["id"]: u for u in all_users}
     
     on_duty_workers = []
     for entry in roster_entries:
         shifts = entry.get("shifts", {})
         user_shift = shifts.get(day, "")
+        user_id = entry.get("user_id")
         
         # Check if user's shift matches current shift type
         if user_shift == shift_type:
+            user_info = user_info_map.get(user_id, {})
+            # Exclude admin users from active shift list
+            if user_info.get("role") == "admin":
+                continue
+            
+            # Use display_name if available, otherwise fallback to name
+            display_name = user_info.get("display_name") or entry.get("user_name")
+            
             on_duty_workers.append({
-                "user_id": entry.get("user_id"),
-                "user_name": entry.get("user_name"),
+                "user_id": user_id,
+                "user_name": entry.get("user_name"),  # Keep username for reference
+                "display_name": display_name,
                 "watch_group": entry.get("watch_group", "")
             })
     
@@ -895,15 +941,27 @@ async def get_current_time():
     }
 
 
-# Notebook access helper - determines if user can add notes based on shift window
-def get_notebook_access_for_user(user_id: str, user_name: str, roster_entries: list):
+# Logs access helper - determines if user can add logs based on shift window
+def get_logs_access_for_user(user_id: str, user_name: str, roster_entries: list, user_role: str = "worker"):
     """
-    Determine if a user can add notes based on their roster shift and current Muscat time.
-    Note windows:
-    - Morning: 06:00 - 16:00 Muscat (1hr before to 1hr after)
+    Determine if a user can add logs based on their roster shift and current Muscat time.
+    Log windows (1hr before to 1hr after shift):
+    - Morning: 06:00 - 16:00 Muscat
     - Evening: 14:00 - 00:00 Muscat
     - Night: 22:00 - 08:00 Muscat (crosses midnight)
+    
+    Only employees (not admins) with M/E/N roster assignments can add logs.
     """
+    # Admins can always add
+    if user_role == "admin":
+        return {
+            "can_add_logs": True,
+            "current_shift": None,
+            "today_shift": None,
+            "yesterday_shift": None,
+            "is_admin": True
+        }
+    
     muscat_offset = timedelta(hours=4)
     utc_now = datetime.now(timezone.utc)
     muscat_now = utc_now + muscat_offset
@@ -964,24 +1022,32 @@ def get_notebook_access_for_user(user_id: str, user_name: str, roster_entries: l
             current_shift = "N"
     
     return {
-        "can_add_notes": can_add,
+        "can_add_logs": can_add,
         "current_shift": current_shift,
         "today_shift": today_shift,
-        "yesterday_shift": yesterday_shift
+        "yesterday_shift": yesterday_shift,
+        "is_admin": False
     }
 
 
 @api_router.get("/notebook/access")
-async def check_notebook_access(current_user: User = Depends(get_current_user)):
+async def check_logs_access(current_user: User = Depends(get_current_user)):
     """
-    Check if current user can add notes based on their shift and time window.
+    Check if current user can add logs based on their shift and time window.
     Admins always have access.
     """
+    # Get user's display_name
+    user_data = await db.users.find_one({"id": current_user.id}, {"_id": 0, "display_name": 1})
+    display_name = user_data.get("display_name") if user_data else None
+    visible_name = display_name or current_user.name
+    
     if current_user.role == "admin":
         return {
-            "can_add_notes": True,
+            "can_add_logs": True,
             "is_admin": True,
             "current_shift": None,
+            "user_name": current_user.name,
+            "display_name": visible_name,
             "message": "Admin has full access"
         }
     
@@ -990,7 +1056,7 @@ async def check_notebook_access(current_user: User = Depends(get_current_user)):
     year = now.year
     month = now.month
     
-    roster_entries = await db.roster_grids.find(
+    roster_entries = await db.roster_grid.find(
         {"$or": [
             {"year": year, "month": month},
             {"year": year if month > 1 else year - 1, "month": month - 1 if month > 1 else 12}
@@ -998,27 +1064,42 @@ async def check_notebook_access(current_user: User = Depends(get_current_user)):
         {"_id": 0}
     ).to_list(1000)
     
-    access = get_notebook_access_for_user(current_user.id, current_user.name, roster_entries)
+    access = get_logs_access_for_user(current_user.id, current_user.name, roster_entries, current_user.role)
     
     return {
         **access,
-        "is_admin": False,
         "user_name": current_user.name,
-        "message": "Access granted for current shift window" if access["can_add_notes"] else "Outside your shift note window"
+        "display_name": visible_name,
+        "message": "Access granted for current shift window" if access["can_add_logs"] else "Outside your shift log window"
     }
 
 
-# Notebook models
-class NoteCreate(BaseModel):
+# Logs models (renamed from Notebook)
+class LogCreate(BaseModel):
     title: Optional[str] = None
     body: str
     color_theme: Optional[str] = "default"
+    parent_record_id: Optional[str] = None  # Links to a default shift record
+
+
+class ShiftLogRecord(BaseModel):
+    """Default shift log record - auto-generated for each shift"""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    user_name: str  # username for internal reference
+    display_name: str  # visible name
+    shift_type: str  # M, E, or N
+    shift_date: str  # Muscat date
+    utc_time: str  # UTC timestamp when record was created
+    record_type: str = "shift_record"  # "shift_record" or "user_note"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class Note(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str
-    user_name: str
+    user_name: str  # username for internal reference
+    display_name: str  # visible name
     username: str  # login username
     shift_code: Optional[str] = None
     title: Optional[str] = None
@@ -1028,17 +1109,24 @@ class Note(BaseModel):
     attachment_name: Optional[str] = None
     note_date: str  # Muscat date
     utc_time: str  # UTC ISO timestamp
+    parent_record_id: Optional[str] = None  # Links to shift record
+    record_type: str = "user_note"  # "shift_record" or "user_note"
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 @api_router.post("/notebook/notes")
-async def create_note(
-    note_data: NoteCreate,
+async def create_log_entry(
+    note_data: LogCreate,
     current_user: User = Depends(get_current_user)
 ):
     """
-    Create a new notebook note. Only users in their shift window or admins can add notes.
+    Create a new log entry. Only users in their shift window or admins can add logs.
     """
+    # Get user's display_name
+    user_data = await db.users.find_one({"id": current_user.id}, {"_id": 0, "display_name": 1})
+    display_name = user_data.get("display_name") if user_data else None
+    visible_name = display_name or current_user.name
+    
     # Check access
     is_admin = current_user.role == "admin"
     
@@ -1048,7 +1136,7 @@ async def create_note(
         year = now.year
         month = now.month
         
-        roster_entries = await db.roster_grids.find(
+        roster_entries = await db.roster_grid.find(
             {"$or": [
                 {"year": year, "month": month},
                 {"year": year if month > 1 else year - 1, "month": month - 1 if month > 1 else 12}
@@ -1056,12 +1144,12 @@ async def create_note(
             {"_id": 0}
         ).to_list(1000)
         
-        access = get_notebook_access_for_user(current_user.id, current_user.name, roster_entries)
+        access = get_logs_access_for_user(current_user.id, current_user.name, roster_entries, current_user.role)
         
-        if not access["can_add_notes"]:
+        if not access["can_add_logs"]:
             raise HTTPException(
                 status_code=403, 
-                detail="You can only add notes during your shift window (1hr before to 1hr after)"
+                detail="You can only add logs during your shift window (1hr before to 1hr after)"
             )
         shift_code = access["current_shift"]
     else:
@@ -1074,13 +1162,16 @@ async def create_note(
     note = Note(
         user_id=current_user.id,
         user_name=current_user.name,
+        display_name=visible_name,
         username=current_user.email.split("@")[0] if "@" in current_user.email else current_user.email,
         shift_code=shift_code,
         title=note_data.title,
         body=note_data.body,
         color_theme=note_data.color_theme or "default",
         note_date=muscat_now.strftime("%Y-%m-%d"),
-        utc_time=utc_now.isoformat()
+        utc_time=utc_now.isoformat(),
+        parent_record_id=note_data.parent_record_id,
+        record_type="user_note"
     )
     
     doc = note.model_dump()
@@ -1093,7 +1184,7 @@ async def create_note(
     
     return {
         "id": note.id,
-        "message": "Note created successfully",
+        "message": "Log entry created successfully",
         "note": doc
     }
 
@@ -1193,13 +1284,63 @@ async def get_notes(
 
 
 @api_router.get("/notebook/notes/today")
-async def get_today_notes(current_user: User = Depends(get_current_user)):
+async def get_today_logs(current_user: User = Depends(get_current_user)):
     """
-    Get today's notes (Muscat date).
+    Get today's logs (Muscat date) including default shift records for active employees.
+    Returns shift records with nested user notes.
     """
     muscat_now = datetime.now(timezone.utc) + timedelta(hours=4)
+    utc_now = datetime.now(timezone.utc)
     today = muscat_now.strftime("%Y-%m-%d")
     
+    # Get current shift info
+    shift_type, roster_date = get_current_shift_type_muscat()
+    
+    # Parse date for roster lookup
+    date_parts = roster_date.split("-")
+    year = int(date_parts[0])
+    month = int(date_parts[1])
+    day = str(int(date_parts[2]))
+    
+    # Get roster entries for today
+    roster_entries = await db.roster_grid.find(
+        {"year": year, "month": month},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Get all users (to check role and get display_name)
+    all_users = await db.users.find({}, {"_id": 0, "id": 1, "role": 1, "name": 1, "display_name": 1}).to_list(1000)
+    user_info_map = {u["id"]: u for u in all_users}
+    
+    # Build default shift records for employees on active shift
+    shift_records = []
+    for entry in roster_entries:
+        shifts = entry.get("shifts", {})
+        user_shift = shifts.get(day, "")
+        user_id = entry.get("user_id")
+        
+        # Only include employees (not admins) with M, E, or N shifts
+        if user_shift in ["M", "E", "N"]:
+            user_info = user_info_map.get(user_id, {})
+            if user_info.get("role") == "admin":
+                continue
+            
+            display_name = user_info.get("display_name") or entry.get("user_name")
+            
+            shift_records.append({
+                "id": f"shift_{user_id}_{roster_date}_{user_shift}",
+                "user_id": user_id,
+                "user_name": entry.get("user_name"),
+                "display_name": display_name,
+                "shift_type": user_shift,
+                "shift_date": roster_date,
+                "utc_time": utc_now.isoformat(),
+                "record_type": "shift_record",
+                "watch_group": entry.get("watch_group", ""),
+                "child_notes": []  # Will be populated with user notes
+            })
+    
+    # Get user notes for today
     notes = await db.notebook_notes.find(
         {"note_date": today},
         {"_id": 0}
@@ -1209,10 +1350,29 @@ async def get_today_notes(current_user: User = Depends(get_current_user)):
         if isinstance(note.get('created_at'), str):
             note['created_at'] = datetime.fromisoformat(note['created_at'])
     
+    # Group notes by user and attach to shift records
+    user_notes_map = {}
+    for note in notes:
+        uid = note.get("user_id")
+        if uid not in user_notes_map:
+            user_notes_map[uid] = []
+        user_notes_map[uid].append(note)
+    
+    # Attach notes to shift records
+    for record in shift_records:
+        record["child_notes"] = user_notes_map.get(record["user_id"], [])
+    
+    # Also include admin notes as separate entries (not tied to shift records)
+    admin_notes = [n for n in notes if n.get("shift_code") == "ADMIN"]
+    
     return {
         "date": today,
-        "notes": notes,
-        "count": len(notes)
+        "current_shift": shift_type,
+        "shift_name": {"M": "Morning", "E": "Evening", "N": "Night"}.get(shift_type, shift_type),
+        "shift_records": shift_records,
+        "admin_notes": admin_notes,
+        "total_records": len(shift_records),
+        "total_notes": len(notes)
     }
 
 

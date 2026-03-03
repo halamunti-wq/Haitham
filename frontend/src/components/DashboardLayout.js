@@ -37,7 +37,7 @@ const getMenuItems = (role) => {
     { id: "performance", label: "Performance", icon: BarChart3 },
   ];
 
-  const workerItems = [
+  const employeeItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "tasks", label: "My Tasks", icon: ClipboardList },
     { id: "private", label: "Private Messages", icon: MessageSquare },
@@ -47,7 +47,12 @@ const getMenuItems = (role) => {
     { id: "achievements", label: "Awards", icon: Award },
   ];
 
-  return role === "admin" ? adminItems : workerItems;
+  return role === "admin" ? adminItems : employeeItems;
+};
+
+// Get display role label
+const getRoleLabel = (role) => {
+  return role === "admin" ? "Admin" : "Employee";
 };
 
 // Sidebar component for desktop
@@ -95,8 +100,8 @@ function Sidebar({
       {!isCollapsed && (
         <div className="p-4 border-b border-slate-700">
           <p className="text-sm text-slate-400">Welcome,</p>
-          <p className="font-semibold truncate">{user.name}</p>
-          <p className="text-xs text-slate-500 capitalize">{user.role}</p>
+          <p className="font-semibold truncate">{user.display_name || user.name}</p>
+          <p className="text-xs text-slate-500">{getRoleLabel(user.role)}</p>
         </div>
       )}
 
@@ -190,8 +195,8 @@ function MobileMenu({
         {/* User info - Fixed */}
         <div className="flex-shrink-0 p-4 border-b border-slate-700">
           <p className="text-sm text-slate-400">Welcome,</p>
-          <p className="font-semibold">{user.name}</p>
-          <p className="text-xs text-slate-500 capitalize">{user.role}</p>
+          <p className="font-semibold">{user.display_name || user.name}</p>
+          <p className="text-xs text-slate-500">{getRoleLabel(user.role)}</p>
         </div>
 
         {/* Navigation - Scrollable */}

@@ -13,7 +13,7 @@ import PendingRequestsCards from "../components/PendingRequestsCards";
 import ActiveBroadcasts from "../components/ActiveBroadcasts";
 import DashboardLayout from "../components/DashboardLayout";
 import TimeDisplay from "../components/TimeDisplay";
-import NotebookSection from "../components/NotebookSection";
+import LogsSection from "../components/LogsSection";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
@@ -124,14 +124,14 @@ export default function WorkerDashboard({ user, token, onLogout }) {
                 <div className="text-2xl font-bold mb-3">{onDutyData.on_duty_count} On Duty</div>
                 {onDutyData.workers.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
-                    {onDutyData.workers.map((worker, idx) => (
-                      <Badge key={idx} variant={worker.user_id === user.id ? "default" : "secondary"} className="text-sm">
-                        {worker.user_name} ({worker.watch_group})
+                    {onDutyData.workers.map((employee, idx) => (
+                      <Badge key={idx} variant={employee.user_id === user.id ? "default" : "secondary"} className="text-sm">
+                        {employee.display_name || employee.user_name} ({employee.watch_group})
                       </Badge>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No workers on roster for this shift</p>
+                  <p className="text-sm text-muted-foreground">No employees on roster for this shift</p>
                 )}
               </div>
             ) : (
@@ -224,8 +224,8 @@ export default function WorkerDashboard({ user, token, onLogout }) {
       {/* Active Broadcasts */}
       <ActiveBroadcasts token={token} />
 
-      {/* Notebook Section */}
-      <NotebookSection user={user} token={token} />
+      {/* Logs Section */}
+      <LogsSection user={user} token={token} />
 
       {/* Pending Requests */}
       <PendingRequestsCards user={user} token={token} />

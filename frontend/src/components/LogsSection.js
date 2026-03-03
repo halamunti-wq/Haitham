@@ -9,9 +9,10 @@ import { Badge } from "./ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "./ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ScrollArea } from "./ui/scroll-area";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { toast } from "sonner";
 import { 
-  BookOpen, 
+  FileText, 
   Plus, 
   Clock, 
   User, 
@@ -19,10 +20,10 @@ import {
   Paperclip, 
   Trash2, 
   History,
-  Download,
   AlertTriangle,
   Lock,
-  FileText
+  ChevronDown,
+  ChevronRight
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
@@ -43,14 +44,100 @@ function getThemeClasses(themeId) {
   return `${theme.bg} ${theme.border}`;
 }
 
-export default function NotebookSection({ user, token }) {
-  const [notes, setNotes] = useState([]);
-  const [todayNotes, setTodayNotes] = useState([]);
+// Shift record with expandable notes
+function ShiftRecordItem({ record, isAdmin, onDeleteNote }) {
+  const [isOpen, setIsOpen] = useState(record.child_notes?.length > 0);
+  const hasNotes = record.child_notes && record.child_notes.length > 0;
+
+  return (
+    <div className="border rounded-lg overflow-hidden">
+      <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+        <CollapsibleTrigger asChild>
+          <div className="flex items-center justify-between p-3 bg-secondary/30 cursor-pointer hover:bg-secondary/50 transition-colors">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs ${
+                record.shift_type === "M" ? "bg-yellow-500" :
+                record.shift_type === "E" ? "bg-orange-500" :
+                record.shift_type === "N" ? "bg-indigo-500" : "bg-gray-500"
+              }`}>
+                {record.shift_type}
+              </div>
+              <div className="min-w-0">
+                <p className="font-medium truncate">{record.display_name}</p>
+                <p className="text-xs text-muted-foreground">
+                  @{record.user_name} • {record.watch_group || "No Group"}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {hasNotes && (
+                <Badge variant="secondary" className="text-xs">
+                  {record.child_notes.length} note{record.child_notes.length > 1 ? "s" : ""}
+                </Badge>
+              )}
+              {hasNotes ? (
+                isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />
+              ) : (
+                <span className="text-xs text-muted-foreground">No notes</span>
+              )}
+            </div>
+          </div>
+        </CollapsibleTrigger>
+        
+        {hasNotes && (
+          <CollapsibleContent>
+            <div className="p-3 space-y-2 bg-background border-t">
+              {record.child_notes.map((note) => (
+                <div 
+                  key={note.id} 
+                  className={`p-2 rounded border ${getThemeClasses(note.color_theme)}`}
+                >
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <span className="text-xs text-muted-foreground">
+                      <Clock className="w-3 h-3 inline mr-1" />
+                      {new Date(note.created_at).toLocaleTimeString()}
+                    </span>
+                    {isAdmin && (
+                      <Button 
+                        size="sm" 
+                        variant="ghost" 
+                        className="text-destructive hover:text-destructive h-5 px-1"
+                        onClick={(e) => { e.stopPropagation(); onDeleteNote(note.id); }}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    )}
+                  </div>
+                  {note.title && <h6 className="font-medium text-sm">{note.title}</h6>}
+                  <p className="text-sm whitespace-pre-wrap">{note.body}</p>
+                  {note.attachment_url && (
+                    <a 
+                      href={`${BACKEND_URL}${note.attachment_url}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-1"
+                    >
+                      <Paperclip className="w-3 h-3" />
+                      {note.attachment_name || "Attachment"}
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CollapsibleContent>
+        )}
+      </Collapsible>
+    </div>
+  );
+}
+
+export default function LogsSection({ user, token }) {
+  const [logsData, setLogsData] = useState(null);
   const [access, setAccess] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [addNoteDialog, setAddNoteDialog] = useState(false);
+  const [addLogDialog, setAddLogDialog] = useState(false);
   const [historyDialog, setHistoryDialog] = useState(false);
-  const [noteData, setNoteData] = useState({ title: "", body: "", color_theme: "default" });
+  const [logData, setLogData] = useState({ title: "", body: "", color_theme: "default" });
   const [attachmentFile, setAttachmentFile] = useState(null);
   const [historyNotes, setHistoryNotes] = useState([]);
   const [historyTotal, setHistoryTotal] = useState(0);
@@ -63,7 +150,7 @@ export default function NotebookSection({ user, token }) {
 
   useEffect(() => {
     fetchAccess();
-    fetchTodayNotes();
+    fetchTodayLogs();
   }, []);
 
   const fetchAccess = async () => {
@@ -71,16 +158,16 @@ export default function NotebookSection({ user, token }) {
       const response = await axios.get(`${API}/notebook/access`, config);
       setAccess(response.data);
     } catch (error) {
-      console.error("Error fetching notebook access:", error);
+      console.error("Error fetching logs access:", error);
     }
   };
 
-  const fetchTodayNotes = async () => {
+  const fetchTodayLogs = async () => {
     try {
       const response = await axios.get(`${API}/notebook/notes/today`, config);
-      setTodayNotes(response.data.notes || []);
+      setLogsData(response.data);
     } catch (error) {
-      console.error("Error fetching today's notes:", error);
+      console.error("Error fetching today's logs:", error);
     }
   };
 
@@ -103,24 +190,22 @@ export default function NotebookSection({ user, token }) {
     setHistoryDialog(true);
   };
 
-  const handleAddNote = async (e) => {
+  const handleAddLog = async (e) => {
     e.preventDefault();
-    if (!noteData.body.trim()) {
-      toast.error("Note body is required");
+    if (!logData.body.trim()) {
+      toast.error("Log content is required");
       return;
     }
 
     setLoading(true);
     try {
-      // Create note
-      const response = await axios.post(`${API}/notebook/notes`, noteData, config);
-      const noteId = response.data.id;
+      const response = await axios.post(`${API}/notebook/notes`, logData, config);
+      const logId = response.data.id;
 
-      // Upload attachment if selected
       if (attachmentFile) {
         const formData = new FormData();
         formData.append('file', attachmentFile);
-        await axios.post(`${API}/notebook/notes/${noteId}/attachment`, formData, {
+        await axios.post(`${API}/notebook/notes/${logId}/attachment`, formData, {
           headers: {
             Authorization: `Bearer ${token}`,
             'Content-Type': 'multipart/form-data'
@@ -128,55 +213,51 @@ export default function NotebookSection({ user, token }) {
         });
       }
 
-      toast.success("Note added successfully!");
-      setAddNoteDialog(false);
-      setNoteData({ title: "", body: "", color_theme: "default" });
+      toast.success("Log entry added!");
+      setAddLogDialog(false);
+      setLogData({ title: "", body: "", color_theme: "default" });
       setAttachmentFile(null);
-      fetchTodayNotes();
+      fetchTodayLogs();
     } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to add note");
+      toast.error(error.response?.data?.detail || "Failed to add log");
     } finally {
       setLoading(false);
     }
   };
 
   const handleDeleteNote = async (noteId) => {
-    if (!confirm("Are you sure you want to delete this note?")) return;
+    if (!confirm("Delete this log entry?")) return;
 
     setLoading(true);
     try {
       await axios.delete(`${API}/notebook/notes/${noteId}`, config);
-      toast.success("Note deleted!");
-      fetchTodayNotes();
+      toast.success("Log deleted!");
+      fetchTodayLogs();
       fetchHistory(historySkip);
     } catch (error) {
-      toast.error("Failed to delete note");
+      toast.error("Failed to delete log");
     } finally {
       setLoading(false);
     }
   };
 
-  const formatDateTime = (dateString) => {
-    return new Date(dateString).toLocaleString();
-  };
-
-  const canAddNotes = access?.can_add_notes || access?.is_admin;
+  const canAddLogs = access?.can_add_logs || access?.is_admin;
   const isAdmin = user.role === "admin";
 
   return (
-    <Card data-testid="notebook-section">
+    <Card data-testid="logs-section">
       <CardHeader className="pb-2">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-              <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
-              Shift Notebook
+              <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
+              Logs
             </CardTitle>
             <CardDescription className="text-xs sm:text-sm">
               {access?.is_admin 
-                ? "Admin: Full access to notebook" 
-                : access?.can_add_notes 
-                  ? `Active for ${access?.current_shift || "your"} shift window`
+                ? "Admin: Full access to logs" 
+                : access?.can_add_logs 
+                  ? `Active for ${access?.current_shift || "your"} shift (${{"M":"Morning","E":"Evening","N":"Night"}[access?.current_shift] || ""})`
                   : "View-only mode (outside your shift window)"}
             </CardDescription>
           </div>
@@ -185,55 +266,55 @@ export default function NotebookSection({ user, token }) {
               variant="outline" 
               size="sm" 
               onClick={handleOpenHistory}
-              data-testid="notebook-history-btn"
+              data-testid="logs-history-btn"
             >
               <History className="w-4 h-4 sm:mr-2" />
               <span className="hidden sm:inline">History</span>
             </Button>
             
-            {canAddNotes ? (
-              <Dialog open={addNoteDialog} onOpenChange={setAddNoteDialog}>
+            {canAddLogs ? (
+              <Dialog open={addLogDialog} onOpenChange={setAddLogDialog}>
                 <DialogTrigger asChild>
-                  <Button size="sm" data-testid="add-note-btn">
+                  <Button size="sm" data-testid="add-log-btn">
                     <Plus className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Add Note</span>
+                    <span className="hidden sm:inline">Add Log</span>
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="max-w-[95vw] sm:max-w-lg">
                   <DialogHeader>
-                    <DialogTitle>Add Note</DialogTitle>
+                    <DialogTitle>Add Log Entry</DialogTitle>
                     <DialogDescription>
-                      Create a new shift note. Your name, shift, and time will be recorded automatically.
+                      Create a new log entry. Your name, shift, and time will be recorded automatically.
                     </DialogDescription>
                   </DialogHeader>
-                  <form onSubmit={handleAddNote} className="space-y-4">
+                  <form onSubmit={handleAddLog} className="space-y-4">
                     <div className="space-y-2">
                       <Label>Title (Optional)</Label>
                       <Input
-                        placeholder="Note title..."
-                        value={noteData.title}
-                        onChange={(e) => setNoteData({ ...noteData, title: e.target.value })}
-                        data-testid="note-title-input"
+                        placeholder="Log title..."
+                        value={logData.title}
+                        onChange={(e) => setLogData({ ...logData, title: e.target.value })}
+                        data-testid="log-title-input"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Note Body *</Label>
+                      <Label>Log Content *</Label>
                       <Textarea
-                        placeholder="Write your note..."
-                        value={noteData.body}
-                        onChange={(e) => setNoteData({ ...noteData, body: e.target.value })}
+                        placeholder="Write your log entry..."
+                        value={logData.body}
+                        onChange={(e) => setLogData({ ...logData, body: e.target.value })}
                         rows={4}
                         required
-                        data-testid="note-body-input"
+                        data-testid="log-body-input"
                       />
                     </div>
                     <div className="space-y-2">
                       <Label>Color Theme</Label>
                       <Select 
-                        value={noteData.color_theme} 
-                        onValueChange={(v) => setNoteData({ ...noteData, color_theme: v })}
+                        value={logData.color_theme} 
+                        onValueChange={(v) => setLogData({ ...logData, color_theme: v })}
                       >
-                        <SelectTrigger data-testid="note-color-select">
+                        <SelectTrigger data-testid="log-color-select">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -253,7 +334,7 @@ export default function NotebookSection({ user, token }) {
                           ref={fileInputRef}
                           onChange={(e) => setAttachmentFile(e.target.files[0])}
                           className="flex-1"
-                          data-testid="note-attachment-input"
+                          data-testid="log-attachment-input"
                         />
                         {attachmentFile && (
                           <Button 
@@ -269,18 +350,13 @@ export default function NotebookSection({ user, token }) {
                           </Button>
                         )}
                       </div>
-                      {attachmentFile && (
-                        <p className="text-xs text-muted-foreground">
-                          Selected: {attachmentFile.name}
-                        </p>
-                      )}
                     </div>
                     <DialogFooter className="flex-col sm:flex-row gap-2">
-                      <Button type="button" variant="outline" onClick={() => setAddNoteDialog(false)} className="w-full sm:w-auto">
+                      <Button type="button" variant="outline" onClick={() => setAddLogDialog(false)} className="w-full sm:w-auto">
                         Cancel
                       </Button>
-                      <Button type="submit" disabled={loading} className="w-full sm:w-auto" data-testid="submit-note-btn">
-                        {loading ? "Adding..." : "Add Note"}
+                      <Button type="submit" disabled={loading} className="w-full sm:w-auto" data-testid="submit-log-btn">
+                        {loading ? "Adding..." : "Add Log"}
                       </Button>
                     </DialogFooter>
                   </form>
@@ -298,86 +374,95 @@ export default function NotebookSection({ user, token }) {
       
       <CardContent className="p-3 sm:p-6">
         {/* Access Status Banner */}
-        {!canAddNotes && (
+        {!canAddLogs && (
           <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-yellow-600 mt-0.5 flex-shrink-0" />
             <div className="text-sm">
               <p className="font-medium text-yellow-800 dark:text-yellow-200">View-Only Mode</p>
               <p className="text-yellow-700 dark:text-yellow-300 text-xs">
-                You can only add notes during your shift window (1hr before to 1hr after your shift).
+                You can only add logs during your shift window (1hr before to 1hr after your shift).
               </p>
             </div>
           </div>
         )}
 
-        {/* Today's Notes */}
-        <div className="space-y-3">
-          <h4 className="text-sm font-medium text-muted-foreground">Today's Notes ({todayNotes.length})</h4>
-          
-          {todayNotes.length === 0 ? (
-            <div className="text-center py-6 text-muted-foreground text-sm">
-              No notes for today yet
+        {/* Shift Records with Logs */}
+        {logsData && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-medium text-muted-foreground">
+                {logsData.shift_name} Shift - {logsData.date}
+              </h4>
+              <Badge variant="outline" className="text-xs">
+                {logsData.total_records} Employee{logsData.total_records !== 1 ? "s" : ""}
+              </Badge>
             </div>
-          ) : (
-            <div className="space-y-3 max-h-[400px] overflow-y-auto">
-              {todayNotes.map((note) => (
-                <div 
-                  key={note.id} 
-                  className={`p-3 rounded-lg border ${getThemeClasses(note.color_theme)}`}
-                  data-testid={`note-${note.id}`}
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-xs">
-                        <User className="w-3 h-3 mr-1" />
-                        {note.user_name}
-                      </Badge>
-                      {note.shift_code && (
-                        <Badge variant="secondary" className="text-xs">
-                          {note.shift_code}
-                        </Badge>
+            
+            {logsData.shift_records && logsData.shift_records.length > 0 ? (
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {logsData.shift_records.map((record) => (
+                  <ShiftRecordItem 
+                    key={record.id} 
+                    record={record} 
+                    isAdmin={isAdmin}
+                    onDeleteNote={handleDeleteNote}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-6 text-muted-foreground text-sm">
+                No employees on this shift
+              </div>
+            )}
+
+            {/* Admin Notes Section */}
+            {logsData.admin_notes && logsData.admin_notes.length > 0 && (
+              <div className="mt-4 pt-4 border-t">
+                <h4 className="text-sm font-medium text-muted-foreground mb-2">Admin Notes</h4>
+                <div className="space-y-2">
+                  {logsData.admin_notes.map((note) => (
+                    <div 
+                      key={note.id} 
+                      className={`p-3 rounded-lg border ${getThemeClasses(note.color_theme)}`}
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="secondary" className="text-xs">ADMIN</Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {note.display_name || note.user_name} • {new Date(note.created_at).toLocaleTimeString()}
+                          </span>
+                        </div>
+                        {isAdmin && (
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="text-destructive hover:text-destructive h-5 px-1"
+                            onClick={() => handleDeleteNote(note.id)}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        )}
+                      </div>
+                      {note.title && <h5 className="font-medium text-sm">{note.title}</h5>}
+                      <p className="text-sm whitespace-pre-wrap">{note.body}</p>
+                      {note.attachment_url && (
+                        <a 
+                          href={`${BACKEND_URL}${note.attachment_url}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-1"
+                        >
+                          <Paperclip className="w-3 h-3" />
+                          {note.attachment_name || "Attachment"}
+                        </a>
                       )}
-                      <span className="text-xs text-muted-foreground">
-                        <Clock className="w-3 h-3 inline mr-1" />
-                        {new Date(note.created_at).toLocaleTimeString()}
-                      </span>
                     </div>
-                    {isAdmin && (
-                      <Button 
-                        size="sm" 
-                        variant="ghost" 
-                        className="text-destructive hover:text-destructive h-6 px-2"
-                        onClick={() => handleDeleteNote(note.id)}
-                        data-testid={`delete-note-${note.id}`}
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
-                    )}
-                  </div>
-                  
-                  {note.title && (
-                    <h5 className="font-medium text-sm mb-1">{note.title}</h5>
-                  )}
-                  <p className="text-sm whitespace-pre-wrap">{note.body}</p>
-                  
-                  {note.attachment_url && (
-                    <div className="mt-2">
-                      <a 
-                        href={`${BACKEND_URL}${note.attachment_url}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                      >
-                        <Paperclip className="w-3 h-3" />
-                        {note.attachment_name || "Attachment"}
-                      </a>
-                    </div>
-                  )}
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
+        )}
       </CardContent>
 
       {/* History Dialog */}
@@ -386,10 +471,10 @@ export default function NotebookSection({ user, token }) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <History className="w-5 h-5" />
-              Note History
+              Log History
             </DialogTitle>
             <DialogDescription>
-              Browse all notebook entries. Total: {historyTotal} notes
+              Browse all log entries. Total: {historyTotal} entries
             </DialogDescription>
           </DialogHeader>
           
@@ -404,7 +489,7 @@ export default function NotebookSection({ user, token }) {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Badge variant="outline" className="text-xs">
                         <User className="w-3 h-3 mr-1" />
-                        {note.user_name}
+                        {note.display_name || note.user_name}
                       </Badge>
                       {note.shift_code && (
                         <Badge variant="secondary" className="text-xs">
@@ -432,30 +517,25 @@ export default function NotebookSection({ user, token }) {
                     )}
                   </div>
                   
-                  {note.title && (
-                    <h5 className="font-medium text-sm mb-1">{note.title}</h5>
-                  )}
+                  {note.title && <h5 className="font-medium text-sm mb-1">{note.title}</h5>}
                   <p className="text-sm whitespace-pre-wrap">{note.body}</p>
                   
                   {note.attachment_url && (
-                    <div className="mt-2">
-                      <a 
-                        href={`${BACKEND_URL}${note.attachment_url}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                      >
-                        <Paperclip className="w-3 h-3" />
-                        {note.attachment_name || "Attachment"}
-                      </a>
-                    </div>
+                    <a 
+                      href={`${BACKEND_URL}${note.attachment_url}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-2"
+                    >
+                      <Paperclip className="w-3 h-3" />
+                      {note.attachment_name || "Attachment"}
+                    </a>
                   )}
                 </div>
               ))}
             </div>
           </ScrollArea>
 
-          {/* Pagination */}
           {historyTotal > 20 && (
             <div className="flex justify-between items-center pt-4 border-t">
               <Button

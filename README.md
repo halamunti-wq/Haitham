@@ -6,7 +6,7 @@ To keep the preview alive, ping the health endpoint every 5 minutes using any up
 
 **Health Endpoint:**
 ```
-GET https://worker-portal-15.preview.emergentagent.com/api/health
+GET https://employee-shifts-3.preview.emergentagent.com/api/health
 ```
 
 **Expected Response:**
@@ -21,7 +21,7 @@ GET https://worker-portal-15.preview.emergentagent.com/api/health
 **Setup Instructions:**
 1. Sign up for a free uptime monitor (e.g., [UptimeRobot](https://uptimerobot.com/))
 2. Create a new HTTP(s) monitor
-3. Set URL: `https://worker-portal-15.preview.emergentagent.com/api/health`
+3. Set URL: `https://employee-shifts-3.preview.emergentagent.com/api/health`
 4. Set interval: 5 minutes
 5. Keep monitoring for 7 days to maintain preview availability
 
