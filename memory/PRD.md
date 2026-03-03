@@ -32,6 +32,41 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### March 3, 2026 - Logs Enhancements & Export Fix ✅
+**History shows only past/current dates, export matches template structure with complete data**
+
+**Changes:**
+
+**1. History Future Date Filter:**
+- History endpoint now filters out future dates
+- Only shows current and past roster-based records
+- Example: Shows 55 dates for 2026 (up to today), not 322 (full year)
+
+**2. Export Completeness:**
+- Includes ALL data visible in history: date, shift, UTC time, employee names, notes with timestamps, attachments
+- Generates Word document with proper tables matching template structure
+- Columns: OFFICERS NAME | SIGN | Display Name | Username
+- Notes appear as nested rows with timestamp and attachment references
+
+**3. Export Template Structure:**
+- DATE headers in DD/MM/YYYY format
+- Shift sections: MORNING/EVENING/NIGHT with UTC windows
+- Tables for each shift with employee data
+- Footer: "** NOTE: BY SIGNING YOU ACCEPT TO TAKE SHIFT RESPONSIBILITY **"
+
+**4. Export Filters:**
+- Date range selection (start date, end date)
+- Future end dates are automatically capped to today
+- Future-only date ranges return error
+
+**Backend Changes:**
+- `/app/backend/server.py` - Updated `/api/logs/history` to filter future dates
+- `/app/backend/server.py` - Rewrote `/api/logs/export` with table structure and complete data
+
+**Testing:** 100% backend (17/17) + frontend tests passed (iteration_7.json)
+
+---
+
 ### March 3, 2026 - Logs Feature Refinement ✅
 **Roster-driven history, year filter, export to Word document**
 
