@@ -871,6 +871,478 @@ async def get_performance_ranking(current_user: User = Depends(get_current_user)
     }
 
 
+# Time endpoints
+@api_router.get("/time/current")
+async def get_current_time():
+    """
+    Get current time in both Muscat (GMT+4) and UTC.
+    """
+    utc_now = datetime.now(timezone.utc)
+    muscat_offset = timedelta(hours=4)
+    muscat_now = utc_now + muscat_offset
+    
+    return {
+        "utc": {
+            "date": utc_now.strftime("%Y-%m-%d"),
+            "time": utc_now.strftime("%H:%M:%S"),
+            "datetime": utc_now.isoformat()
+        },
+        "muscat": {
+            "date": muscat_now.strftime("%Y-%m-%d"),
+            "time": muscat_now.strftime("%H:%M:%S"),
+            "datetime": muscat_now.isoformat()
+        }
+    }
+
+
+# Notebook access helper - determines if user can add notes based on shift window
+def get_notebook_access_for_user(user_id: str, user_name: str, roster_entries: list):
+    """
+    Determine if a user can add notes based on their roster shift and current Muscat time.
+    Note windows:
+    - Morning: 06:00 - 16:00 Muscat (1hr before to 1hr after)
+    - Evening: 14:00 - 00:00 Muscat
+    - Night: 22:00 - 08:00 Muscat (crosses midnight)
+    """
+    muscat_offset = timedelta(hours=4)
+    utc_now = datetime.now(timezone.utc)
+    muscat_now = utc_now + muscat_offset
+    current_hour = muscat_now.hour
+    current_date = muscat_now.strftime("%Y-%m-%d")
+    yesterday = (muscat_now - timedelta(days=1)).strftime("%Y-%m-%d")
+    
+    # Parse dates
+    current_parts = current_date.split("-")
+    current_year = int(current_parts[0])
+    current_month = int(current_parts[1])
+    current_day = str(int(current_parts[2]))
+    
+    yesterday_parts = yesterday.split("-")
+    yesterday_year = int(yesterday_parts[0])
+    yesterday_month = int(yesterday_parts[1])
+    yesterday_day = str(int(yesterday_parts[2]))
+    
+    # Get user's shift for today and yesterday
+    today_shift = None
+    yesterday_shift = None
+    
+    for entry in roster_entries:
+        if entry.get("user_id") == user_id:
+            if entry.get("year") == current_year and entry.get("month") == current_month:
+                shifts = entry.get("shifts", {})
+                today_shift = shifts.get(current_day, "")
+            if entry.get("year") == yesterday_year and entry.get("month") == yesterday_month:
+                shifts = entry.get("shifts", {})
+                yesterday_shift = shifts.get(yesterday_day, "")
+    
+    # Determine access based on shift and time window
+    can_add = False
+    current_shift = None
+    
+    # Morning shift window: 06:00 - 16:00
+    if 6 <= current_hour < 16:
+        if today_shift == "M":
+            can_add = True
+            current_shift = "M"
+    
+    # Evening shift window: 14:00 - 00:00
+    if 14 <= current_hour < 24:
+        if today_shift == "E":
+            can_add = True
+            current_shift = "E"
+    
+    # Night shift window: 22:00 - 08:00 (crosses midnight)
+    if current_hour >= 22:
+        # Check today's N shift
+        if today_shift == "N":
+            can_add = True
+            current_shift = "N"
+    elif current_hour < 8:
+        # Check yesterday's N shift (night shift continues into today)
+        if yesterday_shift == "N":
+            can_add = True
+            current_shift = "N"
+    
+    return {
+        "can_add_notes": can_add,
+        "current_shift": current_shift,
+        "today_shift": today_shift,
+        "yesterday_shift": yesterday_shift
+    }
+
+
+@api_router.get("/notebook/access")
+async def check_notebook_access(current_user: User = Depends(get_current_user)):
+    """
+    Check if current user can add notes based on their shift and time window.
+    Admins always have access.
+    """
+    if current_user.role == "admin":
+        return {
+            "can_add_notes": True,
+            "is_admin": True,
+            "current_shift": None,
+            "message": "Admin has full access"
+        }
+    
+    # Get all roster entries for current and previous month
+    now = datetime.now(timezone.utc) + timedelta(hours=4)
+    year = now.year
+    month = now.month
+    
+    roster_entries = await db.roster_grids.find(
+        {"$or": [
+            {"year": year, "month": month},
+            {"year": year if month > 1 else year - 1, "month": month - 1 if month > 1 else 12}
+        ]},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    access = get_notebook_access_for_user(current_user.id, current_user.name, roster_entries)
+    
+    return {
+        **access,
+        "is_admin": False,
+        "user_name": current_user.name,
+        "message": "Access granted for current shift window" if access["can_add_notes"] else "Outside your shift note window"
+    }
+
+
+# Notebook models
+class NoteCreate(BaseModel):
+    title: Optional[str] = None
+    body: str
+    color_theme: Optional[str] = "default"
+
+
+class Note(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    user_name: str
+    username: str  # login username
+    shift_code: Optional[str] = None
+    title: Optional[str] = None
+    body: str
+    color_theme: str = "default"
+    attachment_url: Optional[str] = None
+    attachment_name: Optional[str] = None
+    note_date: str  # Muscat date
+    utc_time: str  # UTC ISO timestamp
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@api_router.post("/notebook/notes")
+async def create_note(
+    note_data: NoteCreate,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Create a new notebook note. Only users in their shift window or admins can add notes.
+    """
+    # Check access
+    is_admin = current_user.role == "admin"
+    
+    if not is_admin:
+        # Get roster entries to check access
+        now = datetime.now(timezone.utc) + timedelta(hours=4)
+        year = now.year
+        month = now.month
+        
+        roster_entries = await db.roster_grids.find(
+            {"$or": [
+                {"year": year, "month": month},
+                {"year": year if month > 1 else year - 1, "month": month - 1 if month > 1 else 12}
+            ]},
+            {"_id": 0}
+        ).to_list(1000)
+        
+        access = get_notebook_access_for_user(current_user.id, current_user.name, roster_entries)
+        
+        if not access["can_add_notes"]:
+            raise HTTPException(
+                status_code=403, 
+                detail="You can only add notes during your shift window (1hr before to 1hr after)"
+            )
+        shift_code = access["current_shift"]
+    else:
+        shift_code = "ADMIN"
+    
+    # Get current times
+    utc_now = datetime.now(timezone.utc)
+    muscat_now = utc_now + timedelta(hours=4)
+    
+    note = Note(
+        user_id=current_user.id,
+        user_name=current_user.name,
+        username=current_user.email.split("@")[0] if "@" in current_user.email else current_user.email,
+        shift_code=shift_code,
+        title=note_data.title,
+        body=note_data.body,
+        color_theme=note_data.color_theme or "default",
+        note_date=muscat_now.strftime("%Y-%m-%d"),
+        utc_time=utc_now.isoformat()
+    )
+    
+    doc = note.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.notebook_notes.insert_one(doc)
+    
+    # Remove MongoDB's _id before returning
+    doc.pop('_id', None)
+    
+    return {
+        "id": note.id,
+        "message": "Note created successfully",
+        "note": doc
+    }
+
+
+@api_router.post("/notebook/notes/{note_id}/attachment")
+async def upload_note_attachment(
+    note_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Upload an attachment to an existing note.
+    """
+    # Find the note
+    note = await db.notebook_notes.find_one({"id": note_id}, {"_id": 0})
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+    
+    # Check ownership (only note creator or admin can add attachments)
+    if note["user_id"] != current_user.id and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Save the file
+    upload_dir = Path("uploads/notebook")
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    
+    file_ext = Path(file.filename).suffix
+    file_name = f"{note_id}_{uuid.uuid4()}{file_ext}"
+    file_path = upload_dir / file_name
+    
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Update the note with attachment info
+    await db.notebook_notes.update_one(
+        {"id": note_id},
+        {"$set": {
+            "attachment_url": f"/api/notebook/attachments/{file_name}",
+            "attachment_name": file.filename
+        }}
+    )
+    
+    return {
+        "message": "Attachment uploaded successfully",
+        "attachment_url": f"/api/notebook/attachments/{file_name}",
+        "attachment_name": file.filename
+    }
+
+
+@api_router.get("/notebook/attachments/{filename}")
+async def get_note_attachment(filename: str, current_user: User = Depends(get_current_user)):
+    """
+    Retrieve a note attachment.
+    """
+    file_path = Path("uploads/notebook") / filename
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    
+    return FileResponse(file_path)
+
+
+@api_router.get("/notebook/notes")
+async def get_notes(
+    limit: int = 50,
+    skip: int = 0,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get notebook notes. Everyone can view notes.
+    """
+    query = {}
+    
+    if date_from:
+        query["note_date"] = {"$gte": date_from}
+    if date_to:
+        if "note_date" in query:
+            query["note_date"]["$lte"] = date_to
+        else:
+            query["note_date"] = {"$lte": date_to}
+    
+    notes = await db.notebook_notes.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    total = await db.notebook_notes.count_documents(query)
+    
+    # Parse dates
+    for note in notes:
+        if isinstance(note.get('created_at'), str):
+            note['created_at'] = datetime.fromisoformat(note['created_at'])
+    
+    return {
+        "notes": notes,
+        "total": total,
+        "limit": limit,
+        "skip": skip
+    }
+
+
+@api_router.get("/notebook/notes/today")
+async def get_today_notes(current_user: User = Depends(get_current_user)):
+    """
+    Get today's notes (Muscat date).
+    """
+    muscat_now = datetime.now(timezone.utc) + timedelta(hours=4)
+    today = muscat_now.strftime("%Y-%m-%d")
+    
+    notes = await db.notebook_notes.find(
+        {"note_date": today},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    for note in notes:
+        if isinstance(note.get('created_at'), str):
+            note['created_at'] = datetime.fromisoformat(note['created_at'])
+    
+    return {
+        "date": today,
+        "notes": notes,
+        "count": len(notes)
+    }
+
+
+@api_router.delete("/notebook/notes/{note_id}")
+async def delete_note(note_id: str, current_admin: User = Depends(get_current_admin)):
+    """
+    Delete a note (admin only).
+    """
+    note = await db.notebook_notes.find_one({"id": note_id}, {"_id": 0})
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+    
+    # Delete attachment if exists
+    if note.get("attachment_url"):
+        filename = note["attachment_url"].split("/")[-1]
+        file_path = Path("uploads/notebook") / filename
+        if file_path.exists():
+            file_path.unlink()
+    
+    await db.notebook_notes.delete_one({"id": note_id})
+    return {"message": "Note deleted successfully"}
+
+
+# Admin template routes
+@api_router.post("/admin/template/upload")
+async def upload_admin_template(
+    file: UploadFile = File(...),
+    current_admin: User = Depends(get_current_admin)
+):
+    """
+    Upload a template file that will be used as the default template for exports.
+    """
+    upload_dir = Path("uploads/templates")
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    
+    file_ext = Path(file.filename).suffix
+    file_name = f"admin_template_{current_admin.id}{file_ext}"
+    file_path = upload_dir / file_name
+    
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Store template info in database
+    template_doc = {
+        "id": str(uuid.uuid4()),
+        "uploaded_by": current_admin.id,
+        "uploaded_by_name": current_admin.name,
+        "filename": file.filename,
+        "stored_filename": file_name,
+        "file_path": str(file_path),
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "is_active": True
+    }
+    
+    # Deactivate previous templates
+    await db.admin_templates.update_many({}, {"$set": {"is_active": False}})
+    
+    # Insert new template
+    await db.admin_templates.insert_one(template_doc)
+    
+    return {
+        "message": "Template uploaded successfully",
+        "template": {
+            "id": template_doc["id"],
+            "filename": file.filename,
+            "uploaded_at": template_doc["uploaded_at"]
+        }
+    }
+
+
+@api_router.get("/admin/template/current")
+async def get_current_template(current_user: User = Depends(get_current_user)):
+    """
+    Get the current active template info.
+    """
+    template = await db.admin_templates.find_one({"is_active": True}, {"_id": 0})
+    if not template:
+        return {"has_template": False, "template": None}
+    
+    return {
+        "has_template": True,
+        "template": {
+            "id": template["id"],
+            "filename": template["filename"],
+            "uploaded_by_name": template["uploaded_by_name"],
+            "uploaded_at": template["uploaded_at"]
+        }
+    }
+
+
+@api_router.get("/admin/template/download")
+async def download_template(current_user: User = Depends(get_current_user)):
+    """
+    Download the current active template.
+    """
+    template = await db.admin_templates.find_one({"is_active": True}, {"_id": 0})
+    if not template:
+        raise HTTPException(status_code=404, detail="No template found")
+    
+    file_path = Path(template["file_path"])
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Template file not found")
+    
+    return FileResponse(
+        file_path,
+        filename=template["filename"],
+        media_type="application/octet-stream"
+    )
+
+
+@api_router.delete("/admin/template")
+async def delete_template(current_admin: User = Depends(get_current_admin)):
+    """
+    Delete the current active template.
+    """
+    template = await db.admin_templates.find_one({"is_active": True}, {"_id": 0})
+    if not template:
+        raise HTTPException(status_code=404, detail="No template found")
+    
+    # Delete file
+    file_path = Path(template["file_path"])
+    if file_path.exists():
+        file_path.unlink()
+    
+    # Delete from database
+    await db.admin_templates.delete_one({"id": template["id"]})
+    
+    return {"message": "Template deleted successfully"}
+
+
 # Error routes
 @api_router.post("/errors", response_model=ErrorRecord)
 async def create_error(error: ErrorCreate, current_admin: User = Depends(get_current_admin)):

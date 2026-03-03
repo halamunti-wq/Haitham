@@ -12,6 +12,8 @@ import RequestsTab from "../components/RequestsTab";
 import PendingRequestsCards from "../components/PendingRequestsCards";
 import ActiveBroadcasts from "../components/ActiveBroadcasts";
 import DashboardLayout from "../components/DashboardLayout";
+import TimeDisplay from "../components/TimeDisplay";
+import NotebookSection from "../components/NotebookSection";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
@@ -98,6 +100,9 @@ export default function WorkerDashboard({ user, token, onLogout }) {
   // Dashboard content (main overview)
   const DashboardContent = () => (
     <div className="space-y-6">
+      {/* Time Display - Muscat and UTC */}
+      <TimeDisplay />
+
       {/* Stats Grid */}
       <div className="grid gap-4 grid-cols-1 lg:grid-cols-3">
         {/* Active Shifts Card */}
@@ -218,6 +223,9 @@ export default function WorkerDashboard({ user, token, onLogout }) {
 
       {/* Active Broadcasts */}
       <ActiveBroadcasts token={token} />
+
+      {/* Notebook Section */}
+      <NotebookSection user={user} token={token} />
 
       {/* Pending Requests */}
       <PendingRequestsCards user={user} token={token} />

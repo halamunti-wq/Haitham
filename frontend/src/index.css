@@ -131,6 +131,11 @@ code {
         @apply space-y-4;
     }
     
+    /* Safe area for mobile browsers */
+    .safe-area-bottom {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    
     /* Hide scrollbar on mobile for cleaner look */
     @media (max-width: 640px) {
         .hide-scrollbar::-webkit-scrollbar {

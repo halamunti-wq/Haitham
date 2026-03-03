@@ -176,9 +176,9 @@ function MobileMenu({
 }) {
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
-      <SheetContent side="left" className="w-72 p-0 bg-slate-900 text-white border-slate-700">
-        {/* Header */}
-        <div className="flex items-center gap-3 p-4 border-b border-slate-700">
+      <SheetContent side="left" className="w-72 p-0 bg-slate-900 text-white border-slate-700 flex flex-col h-full max-h-[100dvh]">
+        {/* Header - Fixed */}
+        <div className="flex-shrink-0 flex items-center gap-3 p-4 border-b border-slate-700">
           <img 
             src="https://images.unsplash.com/photo-1729830375022-b0248100c501?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBtaW5pbWFsaXN0JTIwY29tcGFueSUyMGxvZ28lMjBnZW9tZXRyaWN8ZW58MHx8fHwxNzY1NzgzMjMwfDA&ixlib=rb-4.1.0&q=85"
             alt="Logo"
@@ -187,15 +187,15 @@ function MobileMenu({
           <span className="font-bold text-lg">ShiftFlow</span>
         </div>
 
-        {/* User info */}
-        <div className="p-4 border-b border-slate-700">
+        {/* User info - Fixed */}
+        <div className="flex-shrink-0 p-4 border-b border-slate-700">
           <p className="text-sm text-slate-400">Welcome,</p>
           <p className="font-semibold">{user.name}</p>
           <p className="text-xs text-slate-500 capitalize">{user.role}</p>
         </div>
 
-        {/* Navigation */}
-        <ScrollArea className="flex-1 h-[calc(100vh-280px)]">
+        {/* Navigation - Scrollable */}
+        <div className="flex-1 overflow-y-auto min-h-0">
           <nav className="space-y-1 p-2">
             {menuItems.map((item) => {
               const Icon = item.icon;
@@ -220,10 +220,10 @@ function MobileMenu({
               );
             })}
           </nav>
-        </ScrollArea>
+        </div>
 
-        {/* Footer actions */}
-        <div className="absolute bottom-0 left-0 right-0 p-2 border-t border-slate-700 bg-slate-900 space-y-1">
+        {/* Footer actions - Fixed at bottom */}
+        <div className="flex-shrink-0 p-2 border-t border-slate-700 bg-slate-900 space-y-1 safe-area-bottom">
           <button
             onClick={() => { onRefresh(); setIsOpen(false); }}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"

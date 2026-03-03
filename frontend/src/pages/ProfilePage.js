@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Button } from "../components/ui/button";
@@ -6,9 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../co
 import { Label } from "../components/ui/label";
 import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "../components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Save, Lock, Upload } from "lucide-react";
+import { ArrowLeft, Save, Lock, Upload, FileText, Trash2, Download, AlertTriangle } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
@@ -30,6 +30,10 @@ export default function ProfilePage({ user, token, onLogout }) {
     new_password: "",
     confirm_password: ""
   });
+  const [templateInfo, setTemplateInfo] = useState(null);
+  const [templateFile, setTemplateFile] = useState(null);
+  const [deleteTemplateDialog, setDeleteTemplateDialog] = useState(false);
+  const templateInputRef = useRef(null);
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
@@ -39,7 +43,19 @@ export default function ProfilePage({ user, token, onLogout }) {
     if (user.preferences) {
       setPreferences(user.preferences);
     }
+    if (user.role === "admin") {
+      fetchTemplateInfo();
+    }
   }, [user]);
+
+  const fetchTemplateInfo = async () => {
+    try {
+      const response = await axios.get(`${API}/admin/template/current`, config);
+      setTemplateInfo(response.data);
+    } catch (error) {
+      console.error("Error fetching template:", error);
+    }
+  };
 
   const handleSavePreferences = async () => {
     setLoading(true);
@@ -115,6 +131,65 @@ export default function ProfilePage({ user, token, onLogout }) {
       toast.error(error.response?.data?.detail || "Failed to change password");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTemplateUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      await axios.post(`${API}/admin/template/upload`, formData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      
+      toast.success("Template uploaded successfully!");
+      fetchTemplateInfo();
+      if (templateInputRef.current) templateInputRef.current.value = '';
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to upload template");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteTemplate = async () => {
+    setLoading(true);
+    try {
+      await axios.delete(`${API}/admin/template`, config);
+      toast.success("Template deleted!");
+      setTemplateInfo({ has_template: false, template: null });
+      setDeleteTemplateDialog(false);
+    } catch (error) {
+      toast.error("Failed to delete template");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    try {
+      const response = await axios.get(`${API}/admin/template/download`, {
+        ...config,
+        responseType: 'blob'
+      });
+      
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', templateInfo?.template?.filename || 'template');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      toast.error("Failed to download template");
     }
   };
 
@@ -327,6 +402,103 @@ export default function ProfilePage({ user, token, onLogout }) {
             </Button>
           </CardContent>
         </Card>
+
+        {/* Admin Template Section */}
+        {user.role === "admin" && (
+          <Card className="mt-6" data-testid="template-card">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="w-5 h-5" />
+                Export Template
+              </CardTitle>
+              <CardDescription>
+                Upload a template file to be used as the default for all system exports and reports
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {templateInfo?.has_template ? (
+                <div className="p-4 bg-muted/50 rounded-lg">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <FileText className="w-10 h-10 text-primary" />
+                      <div>
+                        <p className="font-medium">{templateInfo.template?.filename}</p>
+                        <p className="text-sm text-muted-foreground">
+                          Uploaded by {templateInfo.template?.uploaded_by_name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(templateInfo.template?.uploaded_at).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={handleDownloadTemplate}
+                        data-testid="download-template-btn"
+                      >
+                        <Download className="w-4 h-4 sm:mr-2" />
+                        <span className="hidden sm:inline">Download</span>
+                      </Button>
+                      <Button 
+                        variant="destructive" 
+                        size="sm"
+                        onClick={() => setDeleteTemplateDialog(true)}
+                        data-testid="delete-template-btn"
+                      >
+                        <Trash2 className="w-4 h-4 sm:mr-2" />
+                        <span className="hidden sm:inline">Delete</span>
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-6 text-muted-foreground">
+                  <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                  <p>No template uploaded yet</p>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label>Upload New Template</Label>
+                <Input
+                  type="file"
+                  ref={templateInputRef}
+                  onChange={handleTemplateUpload}
+                  disabled={loading}
+                  data-testid="template-upload-input"
+                />
+                <p className="text-xs text-muted-foreground">
+                  This template will be used as the default for all exported files from the system.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Delete Template Confirmation Dialog */}
+        <Dialog open={deleteTemplateDialog} onOpenChange={setDeleteTemplateDialog}>
+          <DialogContent className="max-w-[95vw] sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="w-5 h-5" />
+                Delete Template
+              </DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete the current template? This will affect all future exports.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="flex-col sm:flex-row gap-2">
+              <Button variant="outline" onClick={() => setDeleteTemplateDialog(false)} disabled={loading} className="w-full sm:w-auto">
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={handleDeleteTemplate} disabled={loading} className="w-full sm:w-auto" data-testid="confirm-delete-template-btn">
+                {loading ? "Deleting..." : "Delete Template"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </div>
   );

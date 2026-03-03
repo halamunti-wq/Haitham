@@ -19,6 +19,8 @@ Build a comprehensive shift worker management application with:
 - **Messaging:** Broadcast messages (admin) + Private messages (all users)
 - **Performance:** Point-based system with grades (A-F), achievements tracking
 - **Requests System:** Unified request system with Broadcast, Swap, Compensate, and Task workflows
+- **Notebook System:** Shared shift notes with time-window access control
+- **Admin Templates:** Upload default templates for system exports
 
 ## Technology Stack
 - **Frontend:** React, TailwindCSS, Shadcn/UI, Axios
@@ -29,6 +31,71 @@ Build a comprehensive shift worker management application with:
 ---
 
 ## What's Been Implemented
+
+### March 3, 2026 - Notebook, Time Display, Mobile Menu Fix & Template Upload ✅
+**Added shift notebook system, live time displays, mobile menu scrollability, and admin template upload**
+
+**Changes Made:**
+
+**1. Mobile Menu Fix:**
+- Fixed sidebar/drawer to be fully scrollable on mobile
+- Uses flex layout with fixed header/footer and scrollable nav
+- Added safe-area-bottom support for mobile browsers
+- Menu panel now uses full viewport height properly
+
+**2. Live Time Display:**
+- Created `/app/frontend/src/components/TimeDisplay.js`
+- Shows Muscat Time (GMT+4) and UTC Time side by side
+- Updates every second with live clock
+- Displays both date and time
+
+**3. Shift Notebook Feature:**
+- Created `/app/frontend/src/components/NotebookSection.js`
+- Full CRUD operations for notes with color themes
+- Features: title (optional), body, color theme, attachments
+- Auto-stores: user name, username, shift code, note date, UTC time
+- History view with pagination
+- Admin can delete any note
+
+**4. Notebook Access Policy (Shift-Based):**
+- Note windows based on Muscat time:
+  - Morning: 06:00-16:00 (1hr before/after M shift)
+  - Evening: 14:00-00:00 (1hr before/after E shift)
+  - Night: 22:00-08:00 (crosses midnight)
+- Only users in active shift window can add notes
+- Admins have full access always
+- Others can view notes (read-only)
+
+**5. Admin Template Upload:**
+- New "Export Template" section in Profile page (admin only)
+- Upload template file for default system exports
+- View current template, download, or delete
+- Template stored in database and filesystem
+
+**Backend Endpoints Added:**
+- `GET /api/time/current` - Get Muscat and UTC time
+- `GET /api/notebook/access` - Check user's note access based on shift
+- `POST /api/notebook/notes` - Create a note
+- `POST /api/notebook/notes/{id}/attachment` - Upload attachment
+- `GET /api/notebook/notes` - Get notes with pagination
+- `GET /api/notebook/notes/today` - Get today's notes
+- `DELETE /api/notebook/notes/{id}` - Delete note (admin)
+- `POST /api/admin/template/upload` - Upload template
+- `GET /api/admin/template/current` - Get current template info
+- `GET /api/admin/template/download` - Download template
+- `DELETE /api/admin/template` - Delete template
+
+**Files Changed/Added:**
+- `/app/frontend/src/components/DashboardLayout.js` - Fixed mobile menu scroll
+- `/app/frontend/src/components/TimeDisplay.js` - NEW
+- `/app/frontend/src/components/NotebookSection.js` - NEW
+- `/app/frontend/src/pages/AdminDashboard.js` - Added TimeDisplay + Notebook
+- `/app/frontend/src/pages/WorkerDashboard.js` - Added TimeDisplay + Notebook
+- `/app/frontend/src/pages/ProfilePage.js` - Added Template section
+- `/app/frontend/src/index.css` - Added safe-area-bottom CSS
+- `/app/backend/server.py` - Added all notebook and template endpoints
+
+---
 
 ### March 3, 2026 - Mobile-Friendly Layout & Smart Navigation Menu ✅
 **Complete UI/UX overhaul with responsive design and collapsible sidebar navigation**
