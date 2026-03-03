@@ -86,6 +86,63 @@ code {
     }
 }
 
+/* Mobile-friendly improvements */
+@layer components {
+    /* Responsive tables with horizontal scroll */
+    .table-responsive {
+        @apply overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0;
+    }
+    
+    /* Roster grid mobile scroll */
+    .roster-scroll-container {
+        @apply overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0;
+        -webkit-overflow-scrolling: touch;
+    }
+    
+    .roster-scroll-container::-webkit-scrollbar {
+        height: 8px;
+    }
+    
+    .roster-scroll-container::-webkit-scrollbar-track {
+        @apply bg-muted rounded;
+    }
+    
+    .roster-scroll-container::-webkit-scrollbar-thumb {
+        @apply bg-muted-foreground/30 rounded hover:bg-muted-foreground/50;
+    }
+    
+    /* Dialog responsive */
+    .dialog-responsive {
+        @apply max-w-[95vw] sm:max-w-lg;
+    }
+    
+    /* Card responsive padding */
+    .card-responsive {
+        @apply p-4 sm:p-6;
+    }
+    
+    /* Button group responsive */
+    .btn-group-responsive {
+        @apply flex flex-col sm:flex-row gap-2;
+    }
+    
+    /* Form responsive */
+    .form-responsive {
+        @apply space-y-4;
+    }
+    
+    /* Hide scrollbar on mobile for cleaner look */
+    @media (max-width: 640px) {
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    }
+}
+
 @layer base {
     [data-debug-wrapper="true"] {
         display: contents !important;

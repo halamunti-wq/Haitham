@@ -201,16 +201,17 @@ export default function RoasterManagement({ user, token, workers }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <h2 className="text-2xl font-bold tracking-tight">Work Roaster</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Work Roaster</h2>
         <div className="flex gap-2 flex-wrap">
           {user.role === "admin" && (
             <>
-              <Button onClick={handleDownloadPDF} variant="outline" data-testid="download-roaster-btn">
+              <Button onClick={handleDownloadPDF} variant="outline" size="sm" className="flex-1 sm:flex-none" data-testid="download-roaster-btn">
                 <Download className="w-4 h-4 mr-2" />
-                Generate PDF
+                <span className="hidden sm:inline">Generate PDF</span>
+                <span className="sm:hidden">PDF</span>
               </Button>
-              <label>
+              <label className="flex-1 sm:flex-none">
                 <input
                   type="file"
                   accept=".pdf"
@@ -219,9 +220,9 @@ export default function RoasterManagement({ user, token, workers }) {
                   className="hidden"
                   data-testid="upload-pdf-input"
                 />
-                <Button variant="outline" disabled={uploading} onClick={() => fileInputRef.current?.click()} data-testid="upload-pdf-btn">
+                <Button variant="outline" size="sm" disabled={uploading} onClick={() => fileInputRef.current?.click()} className="w-full" data-testid="upload-pdf-btn">
                   <Upload className="w-4 h-4 mr-2" />
-                  {uploading ? "Uploading..." : "Upload PDF"}
+                  {uploading ? "..." : <><span className="hidden sm:inline">Upload PDF</span><span className="sm:hidden">Upload</span></>}
                 </Button>
               </label>
             </>
@@ -232,52 +233,54 @@ export default function RoasterManagement({ user, token, workers }) {
       {/* Uploaded PDF Files Section */}
       {displayFiles.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="w-5 h-5" />
+          <CardHeader className="pb-2 sm:pb-4">
+            <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+              <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
               {user.role === "admin" ? "All Roaster Documents" : "Latest Roaster Document"}
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs sm:text-sm">
               {user.role === "admin" 
                 ? `${roasterFiles.length} PDF file(s) uploaded` 
                 : "View and download the latest roaster"}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-6">
             <div className="space-y-3">
               {displayFiles.map((file) => (
                 <div 
                   key={file.id} 
-                  className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 bg-muted/50 rounded-lg gap-3"
                   data-testid={`roaster-file-${file.id}`}
                 >
-                  <div className="flex items-center gap-3">
-                    <FileText className="w-8 h-8 text-red-500" />
-                    <div>
-                      <p className="font-medium">{file.filename}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Uploaded by {file.uploaded_by_name} • {formatFileSize(file.file_size)} • {new Date(file.uploaded_at).toLocaleDateString()}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileText className="w-6 h-6 sm:w-8 sm:h-8 text-red-500 flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm sm:text-base truncate">{file.filename}</p>
+                      <p className="text-xs sm:text-sm text-muted-foreground">
+                        {file.uploaded_by_name} • {formatFileSize(file.file_size)}
                       </p>
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
                     <Button 
                       size="sm" 
                       variant={selectedPreviewFile?.id === file.id ? "default" : "outline"}
                       onClick={() => handlePreviewFile(file.id, file.filename)}
+                      className="flex-1 sm:flex-none"
                       data-testid={`preview-file-${file.id}`}
                     >
-                      <Eye className="w-4 h-4 mr-2" />
-                      {selectedPreviewFile?.id === file.id ? "Viewing" : "Preview"}
+                      <Eye className="w-4 h-4 sm:mr-2" />
+                      <span className="hidden sm:inline">{selectedPreviewFile?.id === file.id ? "Viewing" : "Preview"}</span>
                     </Button>
                     <Button 
                       size="sm" 
                       variant="outline"
                       onClick={() => handleDownloadFile(file.id, file.filename)}
+                      className="flex-1 sm:flex-none"
                       data-testid={`download-file-${file.id}`}
                     >
-                      <Download className="w-4 h-4 mr-2" />
-                      Download
+                      <Download className="w-4 h-4 sm:mr-2" />
+                      <span className="hidden sm:inline">Download</span>
                     </Button>
                     {user.role === "admin" && (
                       <Button 
@@ -301,15 +304,16 @@ export default function RoasterManagement({ user, token, workers }) {
       {isPreviewOpen && selectedPreviewFile && (
         <Card className="border-2 border-primary">
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                <Eye className="w-5 h-5" />
-                Preview: {selectedPreviewFile.filename}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                <Eye className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span className="truncate">Preview: {selectedPreviewFile.filename}</span>
               </CardTitle>
               <Button 
                 size="sm" 
                 variant="outline"
                 onClick={closePreview}
+                className="w-full sm:w-auto"
                 data-testid="close-preview-btn"
               >
                 <XCircle className="w-4 h-4 mr-2" />
@@ -317,25 +321,27 @@ export default function RoasterManagement({ user, token, workers }) {
               </Button>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-2 sm:p-6">
             <iframe
               src={`${API}/roaster/preview/${selectedPreviewFile.id}?token=${encodeURIComponent(token)}`}
-              style={{ width: '100%', height: '75vh', border: '1px solid #e5e7eb', borderRadius: '8px' }}
+              style={{ width: '100%', height: '60vh', border: '1px solid #e5e7eb', borderRadius: '8px' }}
               title={`Preview: ${selectedPreviewFile.filename}`}
             />
           </CardContent>
         </Card>
       )}
 
-      {/* Editable Roster Grid - New Section */}
-      <RosterGrid user={user} token={token} key={`roster-${rosterRefreshKey}`} />
+      {/* Editable Roster Grid - Wrapped for horizontal scroll */}
+      <div className="roster-scroll-container">
+        <RosterGrid user={user} token={token} key={`roster-${rosterRefreshKey}`} />
+      </div>
 
       {/* Compensation Balance Table */}
       <CompensationTable user={user} token={token} onRosterRefresh={handleRosterRefresh} />
 
       {/* Delete File Confirmation Dialog */}
       <Dialog open={deleteFileDialogOpen} onOpenChange={setDeleteFileDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="w-5 h-5" />
@@ -345,11 +351,11 @@ export default function RoasterManagement({ user, token, workers }) {
               Are you sure you want to delete "<strong>{fileToDelete?.filename}</strong>"? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setDeleteFileDialogOpen(false)} disabled={loading}>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={() => setDeleteFileDialogOpen(false)} disabled={loading} className="w-full sm:w-auto">
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDeleteFile} disabled={loading} data-testid="confirm-delete-file-btn">
+            <Button variant="destructive" onClick={handleDeleteFile} disabled={loading} className="w-full sm:w-auto" data-testid="confirm-delete-file-btn">
               {loading ? "Deleting..." : "Delete File"}
             </Button>
           </DialogFooter>
