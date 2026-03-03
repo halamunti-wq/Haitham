@@ -1404,10 +1404,14 @@ async def get_logs_history(
     """
     Get roster-driven logs history grouped by date and shift.
     Auto-generates records from roster for ALL employees, with optional nested notes.
+    Only shows CURRENT and PAST dates - no future dates.
     """
+    # Get current date in Muscat timezone
+    muscat_now = datetime.now(timezone.utc) + timedelta(hours=4)
+    today_str = muscat_now.strftime("%Y-%m-%d")
+    
     # Default to current year if not specified
     if year is None:
-        muscat_now = datetime.now(timezone.utc) + timedelta(hours=4)
         year = muscat_now.year
     
     # Get all roster data for the year
@@ -1458,6 +1462,10 @@ async def get_logs_history(
         
         for day in range(days_in_month, 0, -1):
             date_str = f"{year}-{month:02d}-{day:02d}"
+            
+            # SKIP FUTURE DATES - only show current and past
+            if date_str > today_str:
+                continue
             
             # Check each shift type
             for shift_type in ["M", "E", "N"]:
@@ -1547,12 +1555,16 @@ async def export_logs_history(
     current_admin: User = Depends(get_current_admin)
 ):
     """
-    Export logs history as a Word document using the admin template.
-    Includes all roster-generated records and nested notes within date range.
+    Export logs history as a Word document using the admin template structure.
+    Includes ALL data visible in history: date, shift, UTC time, employee names, notes with timestamps, attachments.
+    Excludes future dates even if selected.
     """
     from docx import Document
-    from docx.shared import Pt, Inches
+    from docx.shared import Pt, Inches, Cm
     from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.oxml.ns import nsdecls
+    from docx.oxml import parse_xml
     import io
     
     # Get the active template
@@ -1568,31 +1580,20 @@ async def export_logs_history(
     if start > end:
         raise HTTPException(status_code=400, detail="Start date must be before end date")
     
-    # Create document from template or new
-    if template and Path(template["file_path"]).exists():
-        doc = Document(template["file_path"])
-        use_template = True
-    else:
-        doc = Document()
-        use_template = False
+    # Get current date - exclude future dates (naive datetime for comparison)
+    muscat_now = datetime.now(timezone.utc) + timedelta(hours=4)
+    today = datetime(muscat_now.year, muscat_now.month, muscat_now.day)
     
-    # Add title - use plain paragraph for templates to avoid style issues
-    if use_template:
-        title_para = doc.add_paragraph()
-        title_run = title_para.add_run('Logs History Report')
-        title_run.bold = True
-        title_run.font.size = Pt(24)
-        title_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    else:
-        title = doc.add_heading('Logs History Report', 0)
-        title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    # Clamp end date to today if it's in the future
+    if end > today:
+        end = today
     
-    # Add date range info
-    date_range_para = doc.add_paragraph()
-    date_range_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    date_range_para.add_run(f"Period: {start_date} to {end_date}").bold = True
+    # If start is in the future, return empty document
+    if start > today:
+        raise HTTPException(status_code=400, detail="Cannot export future dates")
     
-    doc.add_paragraph()  # Spacer
+    # Create new document (we'll use template structure but build fresh)
+    doc = Document()
     
     # Get all users (exclude admins)
     all_users = await db.users.find(
@@ -1614,13 +1615,15 @@ async def export_logs_history(
         {"_id": 0}
     ).to_list(1000)
     
+    # Build roster map with (user_id, year, month) key
     roster_map = {}
     for entry in roster_data:
-        roster_map[entry["user_id"]] = entry
+        key = (entry["user_id"], entry["year"], entry["month"])
+        roster_map[key] = entry
     
     # Get all notes for the date range
     notes = await db.notebook_notes.find(
-        {"note_date": {"$gte": start_date, "$lte": end_date}},
+        {"note_date": {"$gte": start_date, "$lte": end.strftime("%Y-%m-%d")}},
         {"_id": 0}
     ).to_list(10000)
     
@@ -1632,23 +1635,32 @@ async def export_logs_history(
             notes_map[key] = []
         notes_map[key].append(note)
     
-    # Generate content for each date in range
+    # UTC time windows matching template format
+    UTC_WINDOWS = {
+        "M": "03:00 to 11:00",
+        "E": "11:00 to 19:00",
+        "N": "19:00 to 03:00"
+    }
+    
+    # Generate content for each date in range (newest first)
     current = end
     while current >= start:
         date_str = current.strftime("%Y-%m-%d")
+        date_display = current.strftime("%d/%m/%Y")
         year = current.year
         month = current.month
         day = current.day
         
-        has_content_for_date = False
-        date_content = []
+        # Collect shifts with employees for this date
+        date_shifts = []
         
         for shift_type in ["M", "E", "N"]:
             shift_employees = []
             
             for user_id, user_info in user_map.items():
-                roster_entry = roster_map.get(user_id)
-                if not roster_entry or roster_entry.get("year") != year or roster_entry.get("month") != month:
+                roster_key = (user_id, year, month)
+                roster_entry = roster_map.get(roster_key)
+                if not roster_entry:
                     continue
                 
                 shifts = roster_entry.get("shifts", {})
@@ -1665,50 +1677,99 @@ async def export_logs_history(
                     })
             
             if shift_employees:
-                has_content_for_date = True
-                date_content.append({
+                date_shifts.append({
                     "shift_type": shift_type,
-                    "shift_name": {"M": "Morning", "E": "Evening", "N": "Night"}[shift_type],
-                    "utc_window": {"M": "11:00 - 19:00", "E": "19:00 - 03:00", "N": "03:00 - 11:00"}[shift_type],
+                    "shift_name": {"M": "MORNING", "E": "EVENING", "N": "NIGHT"}[shift_type],
+                    "utc_window": UTC_WINDOWS[shift_type],
                     "employees": shift_employees
                 })
         
-        if has_content_for_date:
-            # Add date header - use paragraph for templates
-            if use_template:
-                date_para = doc.add_paragraph()
-                date_run = date_para.add_run(date_str)
-                date_run.bold = True
-                date_run.font.size = Pt(16)
-            else:
-                doc.add_heading(date_str, level=1)
+        # Only add content if there are shifts for this date
+        if date_shifts:
+            # Add DATE header
+            date_header = doc.add_paragraph()
+            date_header.add_run(f"DATE: {date_display}").bold = True
+            date_header.add_run("\n")
             
-            for shift_data in date_content:
-                # Add shift header
-                shift_para = doc.add_paragraph()
-                shift_run = shift_para.add_run(f"[ {shift_data['shift_name']} | UTC {shift_data['utc_window']} ]")
+            # Process each shift
+            for shift_data in date_shifts:
+                # Shift section header
+                shift_header = doc.add_paragraph()
+                shift_run = shift_header.add_run(f"{shift_data['shift_name']} {shift_data['utc_window']}")
                 shift_run.bold = True
+                shift_run.font.size = Pt(12)
                 
-                # Add employees
+                # Create table for employees
+                # Columns: OFFICERS NAME | SIGN | Display Name | Username
+                table = doc.add_table(rows=1, cols=4)
+                table.style = 'Table Grid'
+                
+                # Header row
+                header_cells = table.rows[0].cells
+                header_cells[0].text = "OFFICERS NAME"
+                header_cells[1].text = "SIGN"
+                header_cells[2].text = "Display Name"
+                header_cells[3].text = "Username"
+                
+                # Make header bold
+                for cell in header_cells:
+                    for paragraph in cell.paragraphs:
+                        for run in paragraph.runs:
+                            run.bold = True
+                
+                # Add employee rows
                 for emp in shift_data["employees"]:
-                    emp_para = doc.add_paragraph()
-                    emp_para.add_run(f"  {emp['username']}").italic = True
-                    emp_para.add_run(f"    ({emp['display_name']})")
+                    row = table.add_row()
+                    row.cells[0].text = emp["display_name"]
+                    row.cells[1].text = ""  # Sign field (empty for export)
+                    row.cells[2].text = emp["display_name"]
+                    row.cells[3].text = emp["username"]
                     
-                    # Add notes if any
-                    for note in emp.get("notes", []):
-                        note_para = doc.add_paragraph()
-                        # Use plain bullet for templates to avoid style issues
-                        note_para.add_run("    • ")
-                        if note.get("title"):
-                            note_para.add_run(f"{note['title']}: ").bold = True
-                        note_para.add_run(note.get("body", ""))
-                        if note.get("attachment_name"):
-                            note_para.add_run(f" [Attachment: {note['attachment_name']}]").italic = True
+                    # If employee has notes, add them as nested content below
+                    if emp["notes"]:
+                        for note in emp["notes"]:
+                            note_row = table.add_row()
+                            # Merge cells for note content
+                            note_cell = note_row.cells[0]
+                            note_row.cells[0].merge(note_row.cells[3])
+                            
+                            # Build note text with all details
+                            note_text = "    📝 NOTE: "
+                            if note.get("title"):
+                                note_text += f"{note['title']}: "
+                            note_text += note.get("body", "")
+                            
+                            # Add timestamp
+                            created_at = note.get("created_at", "")
+                            if created_at:
+                                if isinstance(created_at, str):
+                                    try:
+                                        dt = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
+                                        note_text += f"\n    ⏰ Time: {dt.strftime('%Y-%m-%d %H:%M:%S UTC')}"
+                                    except:
+                                        note_text += f"\n    ⏰ Time: {created_at}"
+                                else:
+                                    note_text += f"\n    ⏰ Time: {created_at.strftime('%Y-%m-%d %H:%M:%S UTC')}"
+                            
+                            # Add attachment info
+                            if note.get("attachment_name"):
+                                note_text += f"\n    📎 Attachment: {note['attachment_name']}"
+                                if note.get("attachment_url"):
+                                    note_text += f" ({note['attachment_url']})"
+                            
+                            note_cell.text = note_text
+                
+                doc.add_paragraph()  # Spacer after table
             
-            doc.add_paragraph()  # Spacer between dates
+            # Add separator between dates
+            doc.add_paragraph("─" * 50)
         
         current -= timedelta(days=1)
+    
+    # Add footer note (matching template)
+    footer = doc.add_paragraph()
+    footer.add_run("\n** NOTE: BY SIGNING YOU ACCEPT TO TAKE SHIFT RESPONSIBILITY **").bold = True
+    footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
     
     # Save to bytes
     file_stream = io.BytesIO()
@@ -1716,7 +1777,7 @@ async def export_logs_history(
     file_stream.seek(0)
     
     # Generate filename
-    export_filename = f"logs_history_{start_date}_to_{end_date}.docx"
+    export_filename = f"logs_history_{start_date}_to_{end.strftime('%Y-%m-%d')}.docx"
     
     return StreamingResponse(
         file_stream,
