@@ -23,7 +23,9 @@ import {
   AlertTriangle,
   Lock,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  Download,
+  Filter
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
@@ -44,7 +46,7 @@ function getThemeClasses(themeId) {
   return `${theme.bg} ${theme.border}`;
 }
 
-// Shift record with expandable notes
+// Shift record with expandable notes (for Today's view)
 function ShiftRecordItem({ record, isAdmin, onDeleteNote }) {
   const [isOpen, setIsOpen] = useState(record.child_notes?.length > 0);
   const hasNotes = record.child_notes && record.child_notes.length > 0;
@@ -131,22 +133,102 @@ function ShiftRecordItem({ record, isAdmin, onDeleteNote }) {
   );
 }
 
+// History Employee Item with expandable notes
+function HistoryEmployeeItem({ employee, isAdmin, onDeleteNote }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const hasNotes = employee.notes && employee.notes.length > 0;
+
+  return (
+    <div className="ml-4 py-1">
+      {hasNotes ? (
+        <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+          <CollapsibleTrigger asChild>
+            <div className="flex items-center gap-2 cursor-pointer hover:bg-secondary/30 rounded px-2 py-1">
+              {isOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+              <span className="text-sm italic">{employee.username}</span>
+              <span className="text-sm text-muted-foreground">({employee.display_name})</span>
+              <Badge variant="outline" className="text-xs ml-auto">
+                {employee.notes.length} note{employee.notes.length > 1 ? "s" : ""}
+              </Badge>
+            </div>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="ml-6 mt-1 space-y-2">
+              {employee.notes.map((note, idx) => (
+                <div 
+                  key={note.id || idx} 
+                  className={`p-2 rounded border text-sm ${getThemeClasses(note.color_theme)}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1">
+                      {note.title && <span className="font-medium">{note.title}: </span>}
+                      <span className="whitespace-pre-wrap">{note.body}</span>
+                    </div>
+                    {isAdmin && (
+                      <Button 
+                        size="sm" 
+                        variant="ghost" 
+                        className="text-destructive hover:text-destructive h-5 px-1"
+                        onClick={() => onDeleteNote(note.id)}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    )}
+                  </div>
+                  {note.attachment_url && (
+                    <a 
+                      href={`${BACKEND_URL}${note.attachment_url}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-1"
+                    >
+                      <Paperclip className="w-3 h-3" />
+                      {note.attachment_name || "Attachment"}
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      ) : (
+        <div className="flex items-center gap-2 px-2 py-1">
+          <span className="w-3 h-3" /> {/* Spacer for alignment */}
+          <span className="text-sm italic">{employee.username}</span>
+          <span className="text-sm text-muted-foreground">({employee.display_name})</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function LogsSection({ user, token }) {
   const [logsData, setLogsData] = useState(null);
   const [access, setAccess] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [addLogDialog, setAddLogDialog] = useState(false);
+  const [addNoteDialog, setAddNoteDialog] = useState(false);
   const [historyDialog, setHistoryDialog] = useState(false);
-  const [logData, setLogData] = useState({ title: "", body: "", color_theme: "default" });
+  const [exportDialog, setExportDialog] = useState(false);
+  const [noteData, setNoteData] = useState({ title: "", body: "", color_theme: "default" });
   const [attachmentFile, setAttachmentFile] = useState(null);
-  const [historyNotes, setHistoryNotes] = useState([]);
-  const [historyTotal, setHistoryTotal] = useState(0);
-  const [historySkip, setHistorySkip] = useState(0);
+  
+  // History state
+  const [historyData, setHistoryData] = useState(null);
+  const [historyYears, setHistoryYears] = useState([]);
+  const [selectedYear, setSelectedYear] = useState(null);
+  
+  // Export state
+  const [exportStartDate, setExportStartDate] = useState("");
+  const [exportEndDate, setExportEndDate] = useState("");
+  const [exporting, setExporting] = useState(false);
+  
   const fileInputRef = useRef(null);
 
   const config = {
     headers: { Authorization: `Bearer ${token}` }
   };
+
+  const isAdmin = user.role === "admin";
 
   useEffect(() => {
     fetchAccess();
@@ -171,41 +253,62 @@ export default function LogsSection({ user, token }) {
     }
   };
 
-  const fetchHistory = async (skip = 0) => {
+  const fetchHistoryYears = async () => {
+    try {
+      const response = await axios.get(`${API}/logs/years`, config);
+      setHistoryYears(response.data.years || []);
+      if (response.data.years && response.data.years.length > 0) {
+        setSelectedYear(response.data.years[0]);
+        return response.data.years[0];
+      }
+    } catch (error) {
+      console.error("Error fetching history years:", error);
+    }
+    return null;
+  };
+
+  const fetchHistory = async (year) => {
     setLoading(true);
     try {
-      const response = await axios.get(`${API}/notebook/notes?limit=20&skip=${skip}`, config);
-      setHistoryNotes(response.data.notes || []);
-      setHistoryTotal(response.data.total || 0);
-      setHistorySkip(skip);
+      const response = await axios.get(`${API}/logs/history?year=${year}`, config);
+      setHistoryData(response.data);
     } catch (error) {
       console.error("Error fetching history:", error);
+      toast.error("Failed to load history");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleOpenHistory = () => {
-    fetchHistory(0);
+  const handleOpenHistory = async () => {
     setHistoryDialog(true);
+    const year = await fetchHistoryYears();
+    if (year) {
+      fetchHistory(year);
+    }
   };
 
-  const handleAddLog = async (e) => {
+  const handleYearChange = (year) => {
+    setSelectedYear(parseInt(year));
+    fetchHistory(parseInt(year));
+  };
+
+  const handleAddNote = async (e) => {
     e.preventDefault();
-    if (!logData.body.trim()) {
-      toast.error("Log content is required");
+    if (!noteData.body.trim()) {
+      toast.error("Note content is required");
       return;
     }
 
     setLoading(true);
     try {
-      const response = await axios.post(`${API}/notebook/notes`, logData, config);
-      const logId = response.data.id;
+      const response = await axios.post(`${API}/notebook/notes`, noteData, config);
+      const noteId = response.data.id;
 
       if (attachmentFile) {
         const formData = new FormData();
         formData.append('file', attachmentFile);
-        await axios.post(`${API}/notebook/notes/${logId}/attachment`, formData, {
+        await axios.post(`${API}/notebook/notes/${noteId}/attachment`, formData, {
           headers: {
             Authorization: `Bearer ${token}`,
             'Content-Type': 'multipart/form-data'
@@ -213,36 +316,78 @@ export default function LogsSection({ user, token }) {
         });
       }
 
-      toast.success("Log entry added!");
-      setAddLogDialog(false);
-      setLogData({ title: "", body: "", color_theme: "default" });
+      toast.success("Note added!");
+      setAddNoteDialog(false);
+      setNoteData({ title: "", body: "", color_theme: "default" });
       setAttachmentFile(null);
       fetchTodayLogs();
     } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to add log");
+      toast.error(error.response?.data?.detail || "Failed to add note");
     } finally {
       setLoading(false);
     }
   };
 
   const handleDeleteNote = async (noteId) => {
-    if (!confirm("Delete this log entry?")) return;
+    if (!confirm("Delete this note?")) return;
 
     setLoading(true);
     try {
       await axios.delete(`${API}/notebook/notes/${noteId}`, config);
-      toast.success("Log deleted!");
+      toast.success("Note deleted!");
       fetchTodayLogs();
-      fetchHistory(historySkip);
+      if (selectedYear) {
+        fetchHistory(selectedYear);
+      }
     } catch (error) {
-      toast.error("Failed to delete log");
+      toast.error("Failed to delete note");
     } finally {
       setLoading(false);
     }
   };
 
-  const canAddLogs = access?.can_add_logs || access?.is_admin;
-  const isAdmin = user.role === "admin";
+  const handleExport = async () => {
+    if (!exportStartDate || !exportEndDate) {
+      toast.error("Please select both start and end dates");
+      return;
+    }
+
+    if (new Date(exportStartDate) > new Date(exportEndDate)) {
+      toast.error("Start date must be before end date");
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const response = await axios.get(
+        `${API}/logs/export?start_date=${exportStartDate}&end_date=${exportEndDate}`,
+        {
+          ...config,
+          responseType: 'blob'
+        }
+      );
+
+      // Create download link
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `logs_history_${exportStartDate}_to_${exportEndDate}.docx`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      toast.success("Export downloaded successfully!");
+      setExportDialog(false);
+    } catch (error) {
+      toast.error("Failed to export logs");
+      console.error("Export error:", error);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const canAddNotes = access?.can_add_logs || access?.is_admin;
 
   return (
     <Card data-testid="logs-section">
@@ -272,49 +417,49 @@ export default function LogsSection({ user, token }) {
               <span className="hidden sm:inline">History</span>
             </Button>
             
-            {canAddLogs ? (
-              <Dialog open={addLogDialog} onOpenChange={setAddLogDialog}>
+            {canAddNotes ? (
+              <Dialog open={addNoteDialog} onOpenChange={setAddNoteDialog}>
                 <DialogTrigger asChild>
-                  <Button size="sm" data-testid="add-log-btn">
+                  <Button size="sm" data-testid="add-note-btn">
                     <Plus className="w-4 h-4 sm:mr-2" />
-                    <span className="hidden sm:inline">Add Log</span>
+                    <span className="hidden sm:inline">Add Note</span>
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="max-w-[95vw] sm:max-w-lg">
                   <DialogHeader>
-                    <DialogTitle>Add Log Entry</DialogTitle>
+                    <DialogTitle>Add Note</DialogTitle>
                     <DialogDescription>
-                      Create a new log entry. Your name, shift, and time will be recorded automatically.
+                      Create a new note entry. Your name, shift, and time will be recorded automatically.
                     </DialogDescription>
                   </DialogHeader>
-                  <form onSubmit={handleAddLog} className="space-y-4">
+                  <form onSubmit={handleAddNote} className="space-y-4">
                     <div className="space-y-2">
                       <Label>Title (Optional)</Label>
                       <Input
-                        placeholder="Log title..."
-                        value={logData.title}
-                        onChange={(e) => setLogData({ ...logData, title: e.target.value })}
-                        data-testid="log-title-input"
+                        placeholder="Note title..."
+                        value={noteData.title}
+                        onChange={(e) => setNoteData({ ...noteData, title: e.target.value })}
+                        data-testid="note-title-input"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Log Content *</Label>
+                      <Label>Note Content *</Label>
                       <Textarea
-                        placeholder="Write your log entry..."
-                        value={logData.body}
-                        onChange={(e) => setLogData({ ...logData, body: e.target.value })}
+                        placeholder="Write your note..."
+                        value={noteData.body}
+                        onChange={(e) => setNoteData({ ...noteData, body: e.target.value })}
                         rows={4}
                         required
-                        data-testid="log-body-input"
+                        data-testid="note-body-input"
                       />
                     </div>
                     <div className="space-y-2">
                       <Label>Color Theme</Label>
                       <Select 
-                        value={logData.color_theme} 
-                        onValueChange={(v) => setLogData({ ...logData, color_theme: v })}
+                        value={noteData.color_theme} 
+                        onValueChange={(v) => setNoteData({ ...noteData, color_theme: v })}
                       >
-                        <SelectTrigger data-testid="log-color-select">
+                        <SelectTrigger data-testid="note-color-select">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -334,7 +479,7 @@ export default function LogsSection({ user, token }) {
                           ref={fileInputRef}
                           onChange={(e) => setAttachmentFile(e.target.files[0])}
                           className="flex-1"
-                          data-testid="log-attachment-input"
+                          data-testid="note-attachment-input"
                         />
                         {attachmentFile && (
                           <Button 
@@ -352,11 +497,11 @@ export default function LogsSection({ user, token }) {
                       </div>
                     </div>
                     <DialogFooter className="flex-col sm:flex-row gap-2">
-                      <Button type="button" variant="outline" onClick={() => setAddLogDialog(false)} className="w-full sm:w-auto">
+                      <Button type="button" variant="outline" onClick={() => setAddNoteDialog(false)} className="w-full sm:w-auto">
                         Cancel
                       </Button>
-                      <Button type="submit" disabled={loading} className="w-full sm:w-auto" data-testid="submit-log-btn">
-                        {loading ? "Adding..." : "Add Log"}
+                      <Button type="submit" disabled={loading} className="w-full sm:w-auto" data-testid="submit-note-btn">
+                        {loading ? "Adding..." : "Add Note"}
                       </Button>
                     </DialogFooter>
                   </form>
@@ -374,19 +519,19 @@ export default function LogsSection({ user, token }) {
       
       <CardContent className="p-3 sm:p-6">
         {/* Access Status Banner */}
-        {!canAddLogs && (
+        {!canAddNotes && (
           <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-yellow-600 mt-0.5 flex-shrink-0" />
             <div className="text-sm">
               <p className="font-medium text-yellow-800 dark:text-yellow-200">View-Only Mode</p>
               <p className="text-yellow-700 dark:text-yellow-300 text-xs">
-                You can only add logs during your shift window (1hr before to 1hr after your shift).
+                You can only add notes during your shift window (1hr before to 1hr after your shift).
               </p>
             </div>
           </div>
         )}
 
-        {/* Shift Records with Logs */}
+        {/* Shift Records with Notes */}
         {logsData && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -467,98 +612,164 @@ export default function LogsSection({ user, token }) {
 
       {/* History Dialog */}
       <Dialog open={historyDialog} onOpenChange={setHistoryDialog}>
-        <DialogContent className="max-w-[95vw] sm:max-w-2xl max-h-[90vh]">
+        <DialogContent className="max-w-[95vw] sm:max-w-3xl max-h-[90vh]">
+          <DialogHeader>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  <History className="w-5 h-5" />
+                  Logs History
+                </DialogTitle>
+                <DialogDescription>
+                  Roster-driven history with employee notes
+                </DialogDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                {/* Year Filter */}
+                <Select value={String(selectedYear)} onValueChange={handleYearChange}>
+                  <SelectTrigger className="w-[100px]" data-testid="history-year-select">
+                    <Filter className="w-3 h-3 mr-1" />
+                    <SelectValue placeholder="Year" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {historyYears.map(year => (
+                      <SelectItem key={year} value={String(year)}>
+                        {year}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                {/* Export Button (Admin only) */}
+                {isAdmin && (
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setExportDialog(true)}
+                    data-testid="export-logs-btn"
+                  >
+                    <Download className="w-4 h-4 sm:mr-2" />
+                    <span className="hidden sm:inline">Export</span>
+                  </Button>
+                )}
+              </div>
+            </div>
+          </DialogHeader>
+          
+          <ScrollArea className="h-[55vh] pr-4">
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              </div>
+            ) : historyData?.history?.length > 0 ? (
+              <div className="space-y-4">
+                {historyData.history.map((dateEntry) => (
+                  <div key={dateEntry.date} className="border rounded-lg overflow-hidden">
+                    {/* Date Header */}
+                    <div className="bg-primary/10 px-4 py-2 border-b">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="w-4 h-4" />
+                        <span className="font-semibold">{dateEntry.date}</span>
+                      </div>
+                    </div>
+                    
+                    {/* Shifts for this date */}
+                    <div className="p-3 space-y-3">
+                      {dateEntry.shifts.map((shift) => (
+                        <div key={`${dateEntry.date}-${shift.shift_type}`}>
+                          {/* Shift Header */}
+                          <div className={`font-bold text-sm px-2 py-1 rounded ${
+                            shift.shift_type === "M" ? "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200" :
+                            shift.shift_type === "E" ? "bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-200" :
+                            "bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-200"
+                          }`}>
+                            [ {shift.shift_name} | UTC {shift.utc_window} ]
+                          </div>
+                          
+                          {/* Employees */}
+                          <div className="mt-1">
+                            {shift.employees.map((emp) => (
+                              <HistoryEmployeeItem
+                                key={`${dateEntry.date}-${shift.shift_type}-${emp.user_id}`}
+                                employee={emp}
+                                isAdmin={isAdmin}
+                                onDeleteNote={handleDeleteNote}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                No history found for {selectedYear}
+              </div>
+            )}
+          </ScrollArea>
+
+          {historyData && (
+            <div className="text-xs text-muted-foreground text-center pt-2 border-t">
+              Showing {historyData.total_dates} date{historyData.total_dates !== 1 ? "s" : ""} for {historyData.year}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Export Dialog */}
+      <Dialog open={exportDialog} onOpenChange={setExportDialog}>
+        <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <History className="w-5 h-5" />
-              Log History
+              <Download className="w-5 h-5" />
+              Export Logs History
             </DialogTitle>
             <DialogDescription>
-              Browse all log entries. Total: {historyTotal} entries
+              Select a date range to export logs as a Word document
             </DialogDescription>
           </DialogHeader>
           
-          <ScrollArea className="h-[50vh] pr-4">
-            <div className="space-y-3">
-              {historyNotes.map((note) => (
-                <div 
-                  key={note.id} 
-                  className={`p-3 rounded-lg border ${getThemeClasses(note.color_theme)}`}
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-xs">
-                        <User className="w-3 h-3 mr-1" />
-                        {note.display_name || note.user_name}
-                      </Badge>
-                      {note.shift_code && (
-                        <Badge variant="secondary" className="text-xs">
-                          {note.shift_code}
-                        </Badge>
-                      )}
-                      <span className="text-xs text-muted-foreground">
-                        <Calendar className="w-3 h-3 inline mr-1" />
-                        {note.note_date}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        <Clock className="w-3 h-3 inline mr-1" />
-                        {new Date(note.created_at).toLocaleTimeString()}
-                      </span>
-                    </div>
-                    {isAdmin && (
-                      <Button 
-                        size="sm" 
-                        variant="ghost" 
-                        className="text-destructive hover:text-destructive h-6 px-2"
-                        onClick={() => handleDeleteNote(note.id)}
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
-                    )}
-                  </div>
-                  
-                  {note.title && <h5 className="font-medium text-sm mb-1">{note.title}</h5>}
-                  <p className="text-sm whitespace-pre-wrap">{note.body}</p>
-                  
-                  {note.attachment_url && (
-                    <a 
-                      href={`${BACKEND_URL}${note.attachment_url}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-2"
-                    >
-                      <Paperclip className="w-3 h-3" />
-                      {note.attachment_name || "Attachment"}
-                    </a>
-                  )}
-                </div>
-              ))}
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Start Date</Label>
+              <Input
+                type="date"
+                value={exportStartDate}
+                onChange={(e) => setExportStartDate(e.target.value)}
+                data-testid="export-start-date"
+              />
             </div>
-          </ScrollArea>
-
-          {historyTotal > 20 && (
-            <div className="flex justify-between items-center pt-4 border-t">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={historySkip === 0}
-                onClick={() => fetchHistory(Math.max(0, historySkip - 20))}
-              >
-                Previous
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {historySkip + 1} - {Math.min(historySkip + 20, historyTotal)} of {historyTotal}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={historySkip + 20 >= historyTotal}
-                onClick={() => fetchHistory(historySkip + 20)}
-              >
-                Next
-              </Button>
+            <div className="space-y-2">
+              <Label>End Date</Label>
+              <Input
+                type="date"
+                value={exportEndDate}
+                onChange={(e) => setExportEndDate(e.target.value)}
+                data-testid="export-end-date"
+              />
             </div>
-          )}
+          </div>
+          
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => setExportDialog(false)} 
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleExport} 
+              disabled={exporting || !exportStartDate || !exportEndDate}
+              className="w-full sm:w-auto"
+              data-testid="export-submit-btn"
+            >
+              {exporting ? "Exporting..." : "Export"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </Card>

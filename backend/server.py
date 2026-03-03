@@ -1396,6 +1396,335 @@ async def delete_note(note_id: str, current_admin: User = Depends(get_current_ad
     return {"message": "Note deleted successfully"}
 
 
+@api_router.get("/logs/history")
+async def get_logs_history(
+    year: int = None,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get roster-driven logs history grouped by date and shift.
+    Auto-generates records from roster for ALL employees, with optional nested notes.
+    """
+    # Default to current year if not specified
+    if year is None:
+        muscat_now = datetime.now(timezone.utc) + timedelta(hours=4)
+        year = muscat_now.year
+    
+    # Get all roster data for the year
+    roster_data = await db.roster_grid.find(
+        {"year": year},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    # Get all users (exclude admins)
+    all_users = await db.users.find(
+        {"role": {"$ne": "admin"}},
+        {"_id": 0, "id": 1, "name": 1, "display_name": 1, "watch_group": 1}
+    ).to_list(1000)
+    user_map = {u["id"]: u for u in all_users}
+    
+    # Build a map of user_id -> roster entry
+    roster_map = {}
+    for entry in roster_data:
+        roster_map[entry["user_id"]] = entry
+    
+    # Get all notes for the year
+    notes = await db.notebook_notes.find(
+        {"note_date": {"$regex": f"^{year}"}},
+        {"_id": 0}
+    ).to_list(10000)
+    
+    # Group notes by date, shift, and user_id
+    notes_map = {}  # key: "date_shift_user_id"
+    for note in notes:
+        key = f"{note['note_date']}_{note.get('shift_code', '')}_{note['user_id']}"
+        if key not in notes_map:
+            notes_map[key] = []
+        notes_map[key].append(note)
+    
+    # Build history structure: date -> shift -> employees
+    history = {}
+    
+    # Get all months in the year that have roster data
+    months_in_year = set()
+    for entry in roster_data:
+        months_in_year.add(entry["month"])
+    
+    # Process each month
+    for month in sorted(months_in_year, reverse=True):
+        # Get days in month
+        import calendar
+        days_in_month = calendar.monthrange(year, month)[1]
+        
+        for day in range(days_in_month, 0, -1):
+            date_str = f"{year}-{month:02d}-{day:02d}"
+            
+            # Check each shift type
+            for shift_type in ["M", "E", "N"]:
+                shift_employees = []
+                
+                for user_id, user_info in user_map.items():
+                    roster_entry = roster_map.get(user_id)
+                    if not roster_entry:
+                        continue
+                    
+                    shifts = roster_entry.get("shifts", {})
+                    day_shift = shifts.get(str(day), "")
+                    
+                    # Only include if employee is assigned to this shift
+                    if day_shift == shift_type:
+                        # Get notes for this employee/date/shift
+                        notes_key = f"{date_str}_{shift_type}_{user_id}"
+                        employee_notes = notes_map.get(notes_key, [])
+                        
+                        shift_employees.append({
+                            "user_id": user_id,
+                            "username": user_info.get("name", ""),
+                            "display_name": user_info.get("display_name") or user_info.get("name", ""),
+                            "watch_group": user_info.get("watch_group", ""),
+                            "notes": employee_notes
+                        })
+                
+                # Only add to history if there are employees for this shift
+                if shift_employees:
+                    if date_str not in history:
+                        history[date_str] = {}
+                    
+                    history[date_str][shift_type] = {
+                        "shift_type": shift_type,
+                        "shift_name": {"M": "Morning", "E": "Evening", "N": "Night"}[shift_type],
+                        "utc_window": {"M": "11:00 - 19:00", "E": "19:00 - 03:00", "N": "03:00 - 11:00"}[shift_type],
+                        "employees": shift_employees
+                    }
+    
+    # Convert to sorted list (newest first)
+    result = []
+    for date_str in sorted(history.keys(), reverse=True):
+        date_entry = {
+            "date": date_str,
+            "shifts": []
+        }
+        # Order shifts: M, E, N
+        for shift_type in ["M", "E", "N"]:
+            if shift_type in history[date_str]:
+                date_entry["shifts"].append(history[date_str][shift_type])
+        
+        if date_entry["shifts"]:  # Only add if there are shifts
+            result.append(date_entry)
+    
+    return {
+        "year": year,
+        "total_dates": len(result),
+        "history": result
+    }
+
+
+@api_router.get("/logs/years")
+async def get_logs_years(current_user: User = Depends(get_current_user)):
+    """
+    Get available years for logs history from roster data.
+    """
+    # Get distinct years from roster_grid
+    pipeline = [
+        {"$group": {"_id": "$year"}},
+        {"$sort": {"_id": -1}}
+    ]
+    years_data = await db.roster_grid.aggregate(pipeline).to_list(100)
+    years = [item["_id"] for item in years_data if item["_id"]]
+    
+    # If no years, return current year
+    if not years:
+        muscat_now = datetime.now(timezone.utc) + timedelta(hours=4)
+        years = [muscat_now.year]
+    
+    return {"years": years}
+
+
+@api_router.get("/logs/export")
+async def export_logs_history(
+    start_date: str,
+    end_date: str,
+    current_admin: User = Depends(get_current_admin)
+):
+    """
+    Export logs history as a Word document using the admin template.
+    Includes all roster-generated records and nested notes within date range.
+    """
+    from docx import Document
+    from docx.shared import Pt, Inches
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    import io
+    
+    # Get the active template
+    template = await db.admin_templates.find_one({"is_active": True}, {"_id": 0})
+    
+    # Parse dates
+    try:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        end = datetime.strptime(end_date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+    
+    if start > end:
+        raise HTTPException(status_code=400, detail="Start date must be before end date")
+    
+    # Create document from template or new
+    if template and Path(template["file_path"]).exists():
+        doc = Document(template["file_path"])
+        use_template = True
+    else:
+        doc = Document()
+        use_template = False
+    
+    # Add title - use plain paragraph for templates to avoid style issues
+    if use_template:
+        title_para = doc.add_paragraph()
+        title_run = title_para.add_run('Logs History Report')
+        title_run.bold = True
+        title_run.font.size = Pt(24)
+        title_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    else:
+        title = doc.add_heading('Logs History Report', 0)
+        title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    
+    # Add date range info
+    date_range_para = doc.add_paragraph()
+    date_range_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    date_range_para.add_run(f"Period: {start_date} to {end_date}").bold = True
+    
+    doc.add_paragraph()  # Spacer
+    
+    # Get all users (exclude admins)
+    all_users = await db.users.find(
+        {"role": {"$ne": "admin"}},
+        {"_id": 0, "id": 1, "name": 1, "display_name": 1, "watch_group": 1}
+    ).to_list(1000)
+    user_map = {u["id"]: u for u in all_users}
+    
+    # Get roster data for the date range
+    years = set()
+    current = start
+    while current <= end:
+        years.add(current.year)
+        current += timedelta(days=32)
+        current = current.replace(day=1)
+    
+    roster_data = await db.roster_grid.find(
+        {"year": {"$in": list(years)}},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    roster_map = {}
+    for entry in roster_data:
+        roster_map[entry["user_id"]] = entry
+    
+    # Get all notes for the date range
+    notes = await db.notebook_notes.find(
+        {"note_date": {"$gte": start_date, "$lte": end_date}},
+        {"_id": 0}
+    ).to_list(10000)
+    
+    # Group notes by date, shift, and user_id
+    notes_map = {}
+    for note in notes:
+        key = f"{note['note_date']}_{note.get('shift_code', '')}_{note['user_id']}"
+        if key not in notes_map:
+            notes_map[key] = []
+        notes_map[key].append(note)
+    
+    # Generate content for each date in range
+    current = end
+    while current >= start:
+        date_str = current.strftime("%Y-%m-%d")
+        year = current.year
+        month = current.month
+        day = current.day
+        
+        has_content_for_date = False
+        date_content = []
+        
+        for shift_type in ["M", "E", "N"]:
+            shift_employees = []
+            
+            for user_id, user_info in user_map.items():
+                roster_entry = roster_map.get(user_id)
+                if not roster_entry or roster_entry.get("year") != year or roster_entry.get("month") != month:
+                    continue
+                
+                shifts = roster_entry.get("shifts", {})
+                day_shift = shifts.get(str(day), "")
+                
+                if day_shift == shift_type:
+                    notes_key = f"{date_str}_{shift_type}_{user_id}"
+                    employee_notes = notes_map.get(notes_key, [])
+                    
+                    shift_employees.append({
+                        "username": user_info.get("name", ""),
+                        "display_name": user_info.get("display_name") or user_info.get("name", ""),
+                        "notes": employee_notes
+                    })
+            
+            if shift_employees:
+                has_content_for_date = True
+                date_content.append({
+                    "shift_type": shift_type,
+                    "shift_name": {"M": "Morning", "E": "Evening", "N": "Night"}[shift_type],
+                    "utc_window": {"M": "11:00 - 19:00", "E": "19:00 - 03:00", "N": "03:00 - 11:00"}[shift_type],
+                    "employees": shift_employees
+                })
+        
+        if has_content_for_date:
+            # Add date header - use paragraph for templates
+            if use_template:
+                date_para = doc.add_paragraph()
+                date_run = date_para.add_run(date_str)
+                date_run.bold = True
+                date_run.font.size = Pt(16)
+            else:
+                doc.add_heading(date_str, level=1)
+            
+            for shift_data in date_content:
+                # Add shift header
+                shift_para = doc.add_paragraph()
+                shift_run = shift_para.add_run(f"[ {shift_data['shift_name']} | UTC {shift_data['utc_window']} ]")
+                shift_run.bold = True
+                
+                # Add employees
+                for emp in shift_data["employees"]:
+                    emp_para = doc.add_paragraph()
+                    emp_para.add_run(f"  {emp['username']}").italic = True
+                    emp_para.add_run(f"    ({emp['display_name']})")
+                    
+                    # Add notes if any
+                    for note in emp.get("notes", []):
+                        note_para = doc.add_paragraph()
+                        # Use plain bullet for templates to avoid style issues
+                        note_para.add_run("    • ")
+                        if note.get("title"):
+                            note_para.add_run(f"{note['title']}: ").bold = True
+                        note_para.add_run(note.get("body", ""))
+                        if note.get("attachment_name"):
+                            note_para.add_run(f" [Attachment: {note['attachment_name']}]").italic = True
+            
+            doc.add_paragraph()  # Spacer between dates
+        
+        current -= timedelta(days=1)
+    
+    # Save to bytes
+    file_stream = io.BytesIO()
+    doc.save(file_stream)
+    file_stream.seek(0)
+    
+    # Generate filename
+    export_filename = f"logs_history_{start_date}_to_{end_date}.docx"
+    
+    return StreamingResponse(
+        file_stream,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename={export_filename}"}
+    )
+
+
 # Admin template routes
 @api_router.post("/admin/template/upload")
 async def upload_admin_template(
