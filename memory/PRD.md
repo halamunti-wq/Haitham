@@ -32,6 +32,51 @@ Build a comprehensive shift worker management application with:
 
 ## What's Been Implemented
 
+### March 3, 2026 - Logs Feature Refinement ✅
+**Roster-driven history, year filter, export to Word document**
+
+**New Features:**
+
+**1. Roster-Driven History:**
+- History shows ALL employees from roster automatically (not just those with notes)
+- Records auto-generated from roster grid - notes are optional additions
+- Grouped by DATE (descending) → SHIFT (M, E, N) → Employees
+- Empty shifts (no employees assigned) are hidden
+
+**2. History Structure:**
+- Date headers with shift sections underneath
+- Each shift shows: `[ Morning | UTC 11:00 - 19:00 ]`
+- UTC time windows: M=11:00-19:00, E=19:00-03:00, N=03:00-11:00
+- Employees listed with username and display_name
+- Expandable dropdown for notes (if employee has notes)
+
+**3. Year Filter:**
+- Dropdown shows available years from roster data
+- Defaults to current year if available
+- Supports 2024-2040 range
+
+**4. Export Feature (Admin only):**
+- Export button in History dialog
+- Date range picker (start date, end date)
+- Generates Word document (.docx) using admin template
+- Includes all roster records and nested notes
+
+**5. UI Rename:**
+- "Add Log" → "Add Note"
+- Reflects that notes are additions to auto-generated records
+
+**Backend Endpoints Added:**
+- `GET /api/logs/years` - Returns available years from roster
+- `GET /api/logs/history?year=YYYY` - Roster-driven history by year
+- `GET /api/logs/export?start_date=&end_date=` - Export as Word doc (admin only)
+
+**Files Changed:**
+- `/app/backend/server.py` - Added 3 new logs endpoints
+- `/app/frontend/src/components/LogsSection.js` - Complete rewrite with new history structure
+- `/app/backend/requirements.txt` - Added python-docx
+
+---
+
 ### March 3, 2026 - Logs & Active Shifts Bug Fix ✅
 **Fixed database collection name typo causing Logs and Active Shifts to show empty data**
 

@@ -256,10 +256,14 @@ export default function LogsSection({ user, token }) {
   const fetchHistoryYears = async () => {
     try {
       const response = await axios.get(`${API}/logs/years`, config);
-      setHistoryYears(response.data.years || []);
-      if (response.data.years && response.data.years.length > 0) {
-        setSelectedYear(response.data.years[0]);
-        return response.data.years[0];
+      const years = response.data.years || [];
+      setHistoryYears(years);
+      if (years.length > 0) {
+        // Default to current year if available, otherwise first available year
+        const currentYear = new Date().getFullYear();
+        const defaultYear = years.includes(currentYear) ? currentYear : years[0];
+        setSelectedYear(defaultYear);
+        return defaultYear;
       }
     } catch (error) {
       console.error("Error fetching history years:", error);
