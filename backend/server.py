@@ -129,6 +129,26 @@ security = HTTPBearer()
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+# Health check endpoint - no auth required, returns fast
+@app.get("/health")
+async def health_check():
+    """Lightweight health check for uptime monitoring"""
+    return {
+        "ok": True,
+        "service": "shiftflow",
+        "time": datetime.now(timezone.utc).isoformat()
+    }
+
+# Also expose at /api/health for consistency
+@api_router.get("/health")
+async def api_health_check():
+    """Lightweight health check for uptime monitoring"""
+    return {
+        "ok": True,
+        "service": "shiftflow",
+        "time": datetime.now(timezone.utc).isoformat()
+    }
+
 # Startup event - seed default users if missing
 @app.on_event("startup")
 async def startup_event():
